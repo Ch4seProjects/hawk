@@ -1,6 +1,6 @@
 # Milestone 3: Clock, schedule and late detection, plan
 
-Status: **approved 2026-11-28**
+Status: **done 2026-11-28** (approved 2026-11-28; merge-reviewer PASS; merged to `main` with `--no-ff`)
 Date: 2026-11-28
 Branch: `feat/m3-schedule`
 Source of truth: [`docs/build-spec.md`](../build-spec.md) §14 Milestone 3
