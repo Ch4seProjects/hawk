@@ -1,6 +1,6 @@
 # Milestone 2: Lint, plan
 
-Status: **approved 2026-11-28**
+Status: **done 2026-11-28** (approved 2026-11-28; merge-reviewer PASS; merged to `main` with `--no-ff`)
 Date: 2026-11-28
 Branch: `feat/m2-lint`
 Source of truth: [`docs/build-spec.md`](../build-spec.md) §14 Milestone 2
@@ -107,16 +107,18 @@ Always:
 
 | Check | Command or action | Result |
 |---|---|---|
-| Unit tests | `npm test` | Pass: 12 files, 488 tests |
+| Unit tests | `npm test` | Pass: 12 files, 495 tests (after the R4 end-mark fix) |
 | Types | `npm run typecheck` | Pass |
 | Lint | `npm run lint` | Pass |
-| Container (`lib/` changed) | `docker compose up` serves :3000; `docker compose run --rm app npm test` | Pass: HTTP 200, reset line and "Ready" in logs; container 12 files, 488 tests |
+| Container (`lib/` changed) | `docker compose up` serves :3000; `docker compose run --rm app npm test` | Pass: HTTP 200, reset line and "Ready" in logs; container 12 files, 488 tests (before the R4 fix) |
 | Each acceptance criterion | its "proven by" check from §5 | All ticked with evidence except merge-reviewer (next) |
 
-Also noted during the build (for the milestone check-in): a goal ending in "..." or "?!" counts as more than one sentence (literal reading of decision 4); a non-text `author_in` entry is R7 (tested in `tests/lint.demo.test.ts`); unknown keys on an item (besides `label`, `values`) are not checked.
+Also noted during the build (for the milestone check-in): a goal ending in "..." or "?!" was fixed at the check-in to count as one sentence; a non-text `author_in` entry is R7 (tested in `tests/lint.demo.test.ts`); unknown keys on an item (besides `label`, `values`) are not checked.
 
 ## 7. Open items
 
 - **Showing lint reasons and blocking approval of a failing block:** M8 (edit/approve flow).
 - **Unknown thread IDs** (well-formed but not in `threads.json`): handled by the reader in M4.
 - **R32 expiry stop:** M5, using `sgtDate` and the date meaning fixed here.
+- **Approval gate (M8):** a version may be approved only if it lints clean **and** parses with the strict `BlockSchema` (ADR 0023). Lint checks rules, not every field (e.g. `status`, `visible_to`, unknown keys), so both are needed for nothing unrunnable to go live.
+- **Duplicate sources (M4):** lint doesn't check them; the reader reads each listed thread once.
