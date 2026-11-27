@@ -1,6 +1,6 @@
 # Milestone 1: Types, seed data and answer key, plan
 
-Status: **approved 2026-11-28**
+Status: **done 2026-11-28** (approved 2026-11-28; merge-reviewer PASS; merged to `main` with `--no-ff`)
 Date: 2026-11-28
 Branch: `feat/m1-types-seed`
 Source of truth: [`docs/build-spec.md`](../build-spec.md) §14 Milestone 1
