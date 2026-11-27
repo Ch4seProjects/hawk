@@ -85,29 +85,27 @@ All tests build `Date`s from explicit `+08:00` or `Z` strings, and include at le
 ## 5. Acceptance criteria
 
 From spec §14:
-- [ ] `slotsBetween`, `isLate` tests pass incl. weekend and grace. Proven by: `npm test`; `tests/schedule.slots.test.ts` (weekend) and `tests/schedule.late.test.ts` (13:15:00 vs 13:15:01) green
-
-This milestone:
-- [ ] Answer key agrees. Proven by: `tests/schedule.answer-key.test.ts` green for all 17 slots (missed and stuck)
-- [ ] Time logic is pure and timezone-safe. Proven by: TZ-switch tests green; `lib/schedule.ts` has no `fs` import and no argument-less `new Date()` / `Date.now()` (hook + grep)
-- [ ] Only `lib/clock.ts` (and `resetState`) touch `clock.json`. Proven by: grep for `clock.json` in `lib/` and `scripts/`
-- [ ] Open items resolved. Proven by: spec §16 no longer lists R35 or missed-check timing as open; ADR 0025 marks them confirmed
+- [x] `slotsBetween`, `isLate` tests pass incl. weekend and grace. Proven by: `npm test`; `tests/schedule.slots.test.ts` (weekend) and `tests/schedule.late.test.ts` (13:15:00 vs 13:15:01) green. **Evidence:** 20 + 18 tests green
+- [x] Answer key agrees. Proven by: `tests/schedule.answer-key.test.ts` green for all 17 slots (missed and stuck). **Evidence:** 38 tests green; Thu 17:00 finds Thu 13:00; stuck true exactly at Thu 09:00, Thu 17:00, Fri 09:00
+- [x] Time logic is pure and timezone-safe. Proven by: TZ-switch tests green; `lib/schedule.ts` has no `fs` import and no argument-less `new Date()` / `Date.now()` (hook + grep). **Evidence:** grep empty; TZ tests green under UTC and Los Angeles
+- [x] Only `lib/clock.ts` (and `resetState`) touch `clock.json`. Proven by: grep for `clock.json` in `lib/` and `scripts/`. **Evidence:** file access only in `lib/clock.ts` and `lib/state.ts`; other hits are comments
+- [x] Open items resolved. Proven by: spec §16 no longer lists R35 or missed-check timing as open; ADR 0025 marks them confirmed. **Evidence:** §16 entries ticked "resolved in M3"; ADR 0025 "Confirmed in Milestone 3"
 
 Always:
-- [ ] `npm test`, `npm run typecheck`, `npm run lint` green
-- [ ] Every rule in scope has a test titled with its ID, committed with or before its code. Proven by: `git log`, test titles
-- [ ] Decisions recorded as ADRs with spec updates. Proven by: ADRs 0028, 0029; spec diff
+- [x] `npm test`, `npm run typecheck`, `npm run lint` green
+- [x] Every rule in scope has a test titled with its ID, committed with or before its code. Proven by: `git log`, test titles. **Evidence:** batches B–E commit tests with code; F is tests only
+- [x] Decisions recorded as ADRs with spec updates. Proven by: ADRs 0028, 0029; spec diff. **Evidence:** commit cb64938, plus ADR 0025 amendment in 704c0f2
 - [ ] merge-reviewer: PASS
 
 ## 6. Verification (at close, before merge-reviewer)
 
 | Check | Command or action | Result |
 |---|---|---|
-| Unit tests | `npm test` | … |
-| Types | `npm run typecheck` | … |
-| Lint | `npm run lint` | … |
-| Container (`lib/` changed) | `docker compose up` serves :3000; `docker compose run --rm app npm test` | … |
-| Each acceptance criterion | its "proven by" check from §5 | … |
+| Unit tests | `npm test` | Pass: 18 files, 618 tests |
+| Types | `npm run typecheck` | Pass |
+| Lint | `npm run lint` | Pass |
+| Container (`lib/` changed) | `docker compose up` serves :3000; `docker compose run --rm app npm test` | Pass: HTTP 200, reset line and "Ready" in logs; container 18 files, 618 tests |
+| Each acceptance criterion | its "proven by" check from §5 | All ticked with evidence except merge-reviewer (next) |
 
 ## 7. Open items
 
