@@ -89,29 +89,31 @@ Tests assert `rule` and `field` exactly, and that `message` names the offending 
 ## 5. Acceptance criteria
 
 From spec §14:
-- [ ] R1–R9 tests pass. Proven by: `npm test`; every test in `tests/lint.*.test.ts` is titled with its rule ID and passes
-- [ ] Vague block returns all reasons. Proven by: `tests/lint.demo.test.ts`, where H-002 gives exactly the seven reasons in §4 batch E
+- [x] R1–R9 tests pass. Proven by: `npm test`; every test in `tests/lint.*.test.ts` is titled with its rule ID and passes. **Evidence:** 4 lint test files green (required 55, goal-sources 54, items 54, demo 9); titles start R1–R9
+- [x] Vague block returns all reasons. Proven by: `tests/lint.demo.test.ts`, where H-002 gives exactly the seven reasons in §4 batch E. **Evidence:** test passes; live output: R1/R2 `expires_on`, R3 `sources`, R3 `sources.4` ("mobile release"), R4 `goal` ("keep an eye", "follow up", "soon"), R5 `items.apps.values`, R6 `done_when.all.0.item` ("website")
 
 This milestone:
-- [ ] Lint is pure and total. Proven by: tests pass `now` and `people` in; the never-throws tests pass; `lib/lint.ts` has no `fs` import and no argument-less `new Date()` (hook + review)
-- [ ] Date meaning is timezone-safe. Proven by: `tests/sgt.test.ts` passes with the boundary cases
-- [ ] H-001 is clean. Proven by: `tests/lint.demo.test.ts` returns `[]` for seed H-001
+- [x] Lint is pure and total. Proven by: tests pass `now` and `people` in; the never-throws tests pass; `lib/lint.ts` has no `fs` import and no argument-less `new Date()` (hook + review). **Evidence:** never-throws and purity tests green; grep of `lib/lint.ts`, `lib/sgt.ts` finds no `node:fs`, `new Date()` or `Date.now`
+- [x] Date meaning is timezone-safe. Proven by: `tests/sgt.test.ts` passes with the boundary cases. **Evidence:** green, incl. process TZ switched to UTC, Los Angeles, Kiritimati
+- [x] H-001 is clean. Proven by: `tests/lint.demo.test.ts` returns `[]` for seed H-001. **Evidence:** green
 
 Always:
-- [ ] `npm test`, `npm run typecheck`, `npm run lint` green
-- [ ] Every rule in scope has a test titled with its ID, committed with or before its code. Proven by: `git log`, test titles
-- [ ] Decisions recorded as ADRs with spec updates. Proven by: ADRs 0026, 0027; spec §7, §8 diff
+- [x] `npm test`, `npm run typecheck`, `npm run lint` green
+- [x] Every rule in scope has a test titled with its ID, committed with or before its code. Proven by: `git log`, test titles. **Evidence:** batches B–D each commit tests with code; E is tests only
+- [x] Decisions recorded as ADRs with spec updates. Proven by: ADRs 0026, 0027; spec §7, §8 diff. **Evidence:** commit 276bbd7
 - [ ] merge-reviewer: PASS
 
 ## 6. Verification (at close, before merge-reviewer)
 
 | Check | Command or action | Result |
 |---|---|---|
-| Unit tests | `npm test` | … |
-| Types | `npm run typecheck` | … |
-| Lint | `npm run lint` | … |
-| Container (`lib/` changed) | `docker compose up` serves :3000; `docker compose run --rm app npm test` | … |
-| Each acceptance criterion | its "proven by" check from §5 | … |
+| Unit tests | `npm test` | Pass: 12 files, 488 tests |
+| Types | `npm run typecheck` | Pass |
+| Lint | `npm run lint` | Pass |
+| Container (`lib/` changed) | `docker compose up` serves :3000; `docker compose run --rm app npm test` | Pass: HTTP 200, reset line and "Ready" in logs; container 12 files, 488 tests |
+| Each acceptance criterion | its "proven by" check from §5 | All ticked with evidence except merge-reviewer (next) |
+
+Also noted during the build (for the milestone check-in): a goal ending in "..." or "?!" counts as more than one sentence (literal reading of decision 4); a non-text `author_in` entry is R7 (tested in `tests/lint.demo.test.ts`); unknown keys on an item (besides `label`, `values`) are not checked.
 
 ## 7. Open items
 
