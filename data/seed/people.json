@@ -1,0 +1,30 @@
+[
+  {
+    "id": "u_maya",
+    "name": "Maya Tan",
+    "role": "manager",
+    "in_chat": true,
+    "uses_hawk": true
+  },
+  {
+    "id": "u_leo",
+    "name": "Leo Cruz",
+    "role": "coordinator",
+    "in_chat": false,
+    "uses_hawk": true
+  },
+  {
+    "id": "u_raj",
+    "name": "Raj Patel",
+    "role": "dev_lead",
+    "in_chat": true,
+    "uses_hawk": false
+  },
+  {
+    "id": "u_kim",
+    "name": "Kim Lee",
+    "role": "developer",
+    "in_chat": true,
+    "uses_hawk": false
+  }
+]
