@@ -306,6 +306,8 @@ type ProofRef = { message_id; thread_id; author_id; timestamp; quote; link };
 { "now": "2026-11-16T08:00:00+08:00" }
 ```
 
+Read and written only through `lib/clock.ts` (`readClock`, `writeClock`, validated with `ClockSchema`) and by `resetState`; `writeClock` stores the instant with a `+08:00` offset ([ADR 0028](adr/0028-schedule-and-clock.md)).
+
 ### Folder layout
 
 ```
@@ -319,7 +321,7 @@ data/seed/                people.json, threads.json, messages.json, blocks/   (r
 data/state/               clock.json, blocks/, history/                        (reset copies from seed; git-ignored)
 prompts/                  reader.v1.md
 fixtures/                 mock AI readings: readings.json, adversarial.json
-lib/                      clock, sgt (Singapore date helper), schedule, lint, reader, ai/, checks, worker, history, dashboard view-model
+lib/                      clock (clock.json I/O), sgt (Singapore date helpers), schedule (pure slot, late, stuck), state (reset), lint, reader, ai/, checks, worker, history, dashboard view-model
 lib/schemas/              zod schemas: common, chat, block, history, clock, answer-key; index.ts re-exports (import from @/lib/schemas)
 app/                      dashboard page, history page, thread viewer, api/dev/*
 scripts/                  reset, check, verify (CLI entry points, run with tsx)
@@ -329,7 +331,7 @@ docs/adr/                 template.md, 0001-…md (architecture decision records
 docs/plans/               milestone-N-<slug>.md (one plan per milestone)
 ```
 
-Layout confirmed in Milestone 0: [ADR 0015](adr/0015-folder-layout-and-tooling.md) (amended in Milestone 1 for `lib/schemas/`). No `src/` directory. `lib/sgt.ts` (`sgtDate(now)`, the `YYYY-MM-DD` date in Asia/Singapore) was added in Milestone 2 ([ADR 0027](adr/0027-lint-rule-details.md)).
+Layout confirmed in Milestone 0: [ADR 0015](adr/0015-folder-layout-and-tooling.md) (amended in Milestone 1 for `lib/schemas/`). No `src/` directory. `lib/sgt.ts` (`sgtDate(now)`, the `YYYY-MM-DD` date in Asia/Singapore) was added in Milestone 2 ([ADR 0027](adr/0027-lint-rule-details.md)). Milestone 3 adds `lib/schedule.ts` (pure, no `fs`), `lib/clock.ts` (`readClock`, `writeClock`; file I/O only) and, in `lib/sgt.ts`, `toSgtIso(date)` plus a Singapore ISO-weekday helper ([ADR 0028](adr/0028-schedule-and-clock.md)).
 
 ---
 
@@ -391,9 +393,9 @@ Applied in this order; the first failure decides the verdict.
 
 - **R31** Done is decided by code from `done_when` only. When true → alert `done`, status `stopped`, reason `done`. Later checks skip the block.
 - **R32** If `now` is past `expires_on` → status `stopped`, reason `expired`, with an alert. "Past" means the Singapore date is after `expires_on` (`sgtDate(now) > expires_on`), so the block still runs on its last day ([ADR 0027](adr/0027-lint-rule-details.md)).
-- **R33** **Missed check**: an expected slot from `check_times` passed (plus 15 min grace) with no check at or after it → record in `missed_checks`, alert once, show last-checked in red until the next successful check.
+- **R33** **Missed check**: an expected slot from `check_times` passed (plus 15 min grace) with no check at or after it → record in `missed_checks`, alert once, show last-checked in red until the next successful check. A slot is late only when `now` is **strictly after** slot + 15 min (Thu 13:00 is not late at 13:15:00, late at 13:15:01). Only slots after `since` count: `since` is the last check time, or the go-live time (`approved_at`) if the block has never been checked. The red last-checked time is live (`isLate`); the miss is written to history once, **at the next run** (`missedSlots(since = last check, now = run time)`), so the Thu 13:00 miss is recorded at the Thu 17:00 run ([ADR 0028](adr/0028-schedule-and-clock.md)).
 - **R34** Never invent a date or fact. Anything not tracked displays as "not recorded".
-- **R35** No item change for `stuck_after_days` weekdays → card shows "no change for N days" and moves to Needs attention.
+- **R35** No item change for `stuck_after_days` check days → card shows "no change for N days" and moves to Needs attention. N counts the Singapore dates strictly after the date of the last item change, up to and including today, that are in the block's `check_times.days`; before any item changes, count from the go-live date. Stuck when N ≥ `stuck_after_days`; `stuck_after_days: 0` turns the check off. For H-001 (Mon–Fri, 2 days), last change Tue 17: Wed is 1, Thu is 2 (stuck), and Mon 23 after a Fri 20 change is 1 ([ADR 0029](adr/0029-stuck-by-check-days.md)).
 
 ### Alerts
 
@@ -449,8 +451,20 @@ interface MessageReader {
 ## 10. Simulated clock and scheduler
 
 - The single `now` is in `data/state/clock.json`. Worker, reader, late detection and the dashboard all use it.
-- `slotsBetween(checkTimes, from, to)` produces expected check slots (pure function, unit tested).
-- `isLate(checkTimes, lastCheckedAt, now)` applies the 15-min grace rule (pure function, unit tested).
+- `lib/clock.ts` is the only code that reads or writes `clock.json` (besides `resetState`): `readClock(stateDir): Date` and `writeClock(stateDir, now: Date): void`, both validated with `ClockSchema`. Entry points read the clock and pass `now` down; time logic never reads it ([ADR 0028](adr/0028-schedule-and-clock.md)).
+- `lib/schedule.ts` is pure (no `fs`, no real time; slot instants built from `YYYY-MM-DDTHH:MM:00+08:00`) and unit tested ([ADR 0028](adr/0028-schedule-and-clock.md), [ADR 0029](adr/0029-stuck-by-check-days.md)):
+
+| Function | Returns |
+|---|---|
+| `GRACE_MINUTES` | `15` |
+| `slotsBetween(checkTimes: CheckTimes, from: Date, to: Date): Date[]` | Expected slots with `from < slot ≤ to`, ascending; days not in `check_times.days` skipped |
+| `nextSlot(checkTimes: CheckTimes, after: Date): Date` | First slot strictly after `after`; throws if there are no days or times |
+| `missedSlots(checkTimes, since: Date, now: Date): Date[]` | Slots with `since < slot` and `slot + 15 min < now` |
+| `isLate(checkTimes, since: Date, now: Date): boolean` | `missedSlots(...).length > 0`; `since` = last check, or `approved_at` if never checked (R33) |
+| `quietDays(checkDays: number[], lastChangeAt: Date, now: Date): number` | The N in "no change for N days" (R35) |
+| `isStuck(block: { check_times, stuck_after_days }, lastChangeAt: Date, now: Date): boolean` | `quietDays ≥ stuck_after_days`; always false when `stuck_after_days` is 0 (R35) |
+
+`lastChangeAt` is the latest `since` across item states, or `approved_at` if no item has changed; the caller computes it.
 
 ### Dev panel (dashboard, only when `HAWK_DEMO=true`)
 
@@ -711,9 +725,11 @@ All resolved on 2026-11-27 (Milestone 0).
 
 ### Open for later (not blocking Milestone 0)
 
-- **R35 "stuck" definition (M3).** The schedule expects "no change for 2 days" at Thu 09:00, but the last change was Tue around 11:30–13:00, under 48 hours earlier. That only works if days are counted by date, as weekdays, not as elapsed time. Define it precisely in the M3 plan. The answer key's `stuck` flags (Thu 09:00, Thu 17:00, Fri 09:00) are provisional until then ([ADR 0025](adr/0025-answer-key-per-check-slot.md)).
+- [x] **R35 "stuck" definition (M3).** Resolved in M3: count Singapore dates after the last item change that are in `check_times.days`, by date, not elapsed time; `stuck_after_days: 0` = off. Gives the answer key's `stuck` flags at Thu 09:00, Thu 17:00 and Fri 09:00 ([ADR 0029](adr/0029-stuck-by-check-days.md)).
+- [x] **When a missed check is recorded (M3).** Resolved in M3: the dashboard shows late live from slot + 15 min (strictly after); history records the miss once at the next run, so the Thu 13:00 miss is recorded at Thu 17:00 ([ADR 0028](adr/0028-schedule-and-clock.md)). ADR 0025 marks its provisional flags confirmed once the M3 answer-key cross-check passes.
 - **Draft blocks on the dashboard (M8).** Whether and where `H-002` (status `draft`, fails lint) appears.
 - **Approval gate (M8).** Approve only a version that lints clean **and** parses with the strict `BlockSchema` ([ADR 0023](adr/0023-strict-block-schema-lint-reads-raw.md)); lint checks rules, not every field.
+- **Dry run before approval (M8, optional).** The brief's setup flow says "Block is checked: code: lint + dry run". A dry run runs the worker on a draft version against messages up to `now` with an empty history and shows what it *would* record and alert, saving nothing. Not in the brief's "What to build" list or the seven demo moments; build as a preview on the approve screen if time allows, otherwise name it in the write-up's "what I'd build next".
 - **Duplicate sources (M4).** Lint doesn't reject them; the reader reads each listed thread once.
 - **Check status when a source is blocked (M4/M5).** §7 has `status: "ok" | "partial"` plus `blocked_sources`; R21 makes AI failure `partial`, but nothing says whether a blocked source does. The answer key leaves check `status` out until decided ([ADR 0025](adr/0025-answer-key-per-check-slot.md)).
 - **Block v2 seed file for verify (M6).** The Wed edit (drop T-103, add a lookalike to `not_counted`) as a seed file. The answer key records the edit and approval as events for now ([ADR 0025](adr/0025-answer-key-per-check-slot.md)).
