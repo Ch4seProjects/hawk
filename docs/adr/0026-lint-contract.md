@@ -18,7 +18,7 @@ Milestone 2 builds lint. It reads a block's raw JSON ([ADR 0023](0023-strict-blo
   - `message` is plain English and names the offending value, e.g. it contains `"mobile release"`.
 - **Never throws**, for any JSON value (`null`, a string, an array, `{}`).
 - **Basic types are R1.** A field that is missing or of the wrong basic type gives one R1 reason, e.g. "`items` is missing or not an object". The types:
-  - `id`, `request`, `goal`: non-empty strings. `expires_on`: a string (its date is checked by R2).
+  - `id`, `request`, `goal`: non-empty strings (whitespace-only counts as empty; the same for an item's `label` under R5). `expires_on`: a string (its date is checked by R2).
   - `version`: a positive integer.
   - `sources`, `people_who_count`, `alert_on`: arrays.
   - `items`, `check_times`: objects.

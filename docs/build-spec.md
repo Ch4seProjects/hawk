@@ -346,7 +346,7 @@ Lint is a pure function, `lintBlock(raw, { now, people })`, that never throws an
 - **R5** `items` has at least one item; every item has ≥ 2 values in `items.<name>.values`, and each value's proof rule is valid (only the keys `requires` and `author_in`; `requires` uses only `url`/`login`; `author_in` is a non-empty list) ([ADR 0027](adr/0027-lint-rule-details.md)).
 - **R6** `done_when` references only defined items and their allowed values (the keys of `items.<name>.values`).
 - **R7** `people_who_count` and every `author_in` ID (inside `items.<name>.values`) exist in `people.json`.
-- **R8** `alert_on` is a non-empty list using only the five named events (R36). `check_times` has at least one day and one time; days are integers 1–7 (ISO, Monday = 1); times are `HH:MM` from 00:00 to 23:59; no duplicates ([ADR 0027](adr/0027-lint-rule-details.md)).
+- **R8** `alert_on` is a non-empty list using only the five named events (R36). `check_times` has at least one day and one time; days are integers 1–7 (ISO, Monday = 1); times are `HH:MM` from 00:00 to 23:59; no duplicates; only the keys `days` and `times` ([ADR 0027](adr/0027-lint-rule-details.md)).
 - **R9** Lint returns **all** failures with plain-English reasons (for the coordinator), not just the first. Each reason is `{ rule, field, message }`: `rule` is R1–R8, `field` a dotted path (`sources.4`, `items.apps.values`), `message` plain English naming the offending value. Order: by rule, then by field order in the block, so the result is deterministic ([ADR 0026](adr/0026-lint-contract.md)).
 - **R10** A block that isn't `live` with `approved_by` set never runs.
 

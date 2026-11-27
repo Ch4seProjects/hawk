@@ -19,7 +19,7 @@ The §8 wording of R2–R8 leaves details open that tests must pin down. "Expire
 - **R4 one sentence:** no `.`, `!` or `?` followed by more non-space text. "Done. Then more." fails; a trailing period passes.
 - **R4 words:** split on whitespace; more than 30 fails. Too long and not one sentence are separate R4 reasons.
 - **R5:** an `items` object with zero items fails. Each item needs ≥ 2 values. A proof rule fails if it has a key other than `requires` or `author_in`, a `requires` entry other than `url`/`login`, or an empty `author_in`.
-- **R8 `check_times`:** at least one day and one time. Days are integers 1–7 (ISO, Monday = 1). Times are `HH:MM` from 00:00 to 23:59 (`"9:00"` and `"25:00"` fail). No duplicate days or times.
+- **R8 `check_times`:** at least one day and one time. Days are integers 1–7 (ISO, Monday = 1). Times are `HH:MM` from 00:00 to 23:59 (`"9:00"` and `"25:00"` fail). No duplicate days or times. Only the keys `days` and `times` (others, e.g. `tz`, fail).
 - **R8 `alert_on`:** a non-empty list using only the five events: `value_changed`, `claim_without_proof`, `source_blocked`, `check_missed`, `done`.
 
 ## Alternatives considered

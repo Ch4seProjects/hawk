@@ -101,7 +101,7 @@ Always:
 - [x] `npm test`, `npm run typecheck`, `npm run lint` green
 - [x] Every rule in scope has a test titled with its ID, committed with or before its code. Proven by: `git log`, test titles. **Evidence:** batches B–D each commit tests with code; E is tests only
 - [x] Decisions recorded as ADRs with spec updates. Proven by: ADRs 0026, 0027; spec §7, §8 diff. **Evidence:** commit 276bbd7
-- [ ] merge-reviewer: PASS
+- [x] merge-reviewer: PASS (2026-11-28, no must-fix; nits addressed)
 
 ## 6. Verification (at close, before merge-reviewer)
 
