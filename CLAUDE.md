@@ -28,13 +28,13 @@ docker compose run --rm app npm test     # tests in the container
 5. **Tests first, named by rule ID.** Write the failing test before the code; every test title starts with its rule ID, e.g. `it("R22: …")` (ADR 0016).
 6. **No dependency without asking.** Say what it is and why, and wait for approval.
 7. **Every significant decision gets an ADR and a spec update** on the same branch (ADR 0001).
-8. **Commits:** Conventional Commits, one per step, **no AI attribution** of any kind; ask before every commit, merge and push (ADR 0017).
+8. **Commits:** Conventional Commits, one per related batch of steps (tests with or before their code), **no AI attribution** of any kind; ask before every commit, merge and push (ADR 0017).
 9. **Secrets:** the API key lives only in `.env` (git-ignored). Never read or print it, never commit it, never expose it to client code (`NEXT_PUBLIC_`).
 
 Hooks in `.claude/hooks/` enforce rules 2, 3, 8 and 9, plus no `eval`, mechanically. If a hook blocks you, fix the cause; don't work around it.
 
 ## Workflow
-- Start each milestone with `/plan-framework <N>`: plan → user approval → branch `<type>/m<N>-<slug>` → TDD per step → check in after each step.
+- Start each milestone with `/plan-framework <N>`: plan → user approval → branch `<type>/m<N>-<slug>` → TDD per step, commit per batch → check in once at the end of the milestone (sooner only if blocked).
 - TDD loop: **test-writer** (red) → **test-runner** (confirm red) → **code-writer** (green) → **test-runner** → **documentation** (ADR and spec if needed) → commit.
 - UI work: follow the **design-system** skill; **ux-reviewer** before merge.
 - Before merging to `main`: **merge-reviewer** must return PASS; then `git merge --no-ff` and push, with the user's approval.

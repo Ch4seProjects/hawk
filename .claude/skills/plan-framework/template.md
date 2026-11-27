@@ -38,7 +38,7 @@ Dependencies: none (or: name, version, why, approved on YYYY-MM-DD).
 |---|---|---|---|
 | 1 | `R…: …` in `tests/….test.ts` | `lib/….ts` | `feat(<scope>): …` |
 
-Each step: test-writer → test-runner (red) → code-writer → test-runner (green) → documentation (if needed) → commit → check in.
+Each step: test-writer → test-runner (red) → code-writer → test-runner (green) → documentation (if needed). Commit once per batch; check in once at the end of the milestone.
 
 ## 5. Acceptance criteria
 
