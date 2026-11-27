@@ -1,0 +1,69 @@
+{
+  "id": "H-002",
+  "version": 1,
+  "request": "Keep an eye on the mobile apps for me.",
+  "requested_by": "u_maya",
+  "status": "draft",
+  "approved_by": null,
+  "approved_at": null,
+  "visible_to": [
+    "u_maya",
+    "u_leo"
+  ],
+  "goal": "Keep an eye on the apps and follow up soon.",
+  "not_counted": [],
+  "sources": [
+    "T-101",
+    "T-102",
+    "T-103",
+    "T-104",
+    "mobile release"
+  ],
+  "people_who_count": [
+    "u_maya",
+    "u_raj",
+    "u_kim"
+  ],
+  "items": {
+    "apps": {
+      "label": "Mobile apps",
+      "values": {
+        "ready": {
+          "requires": []
+        }
+      }
+    }
+  },
+  "done_when": {
+    "all": [
+      {
+        "item": "website",
+        "is": "ready"
+      }
+    ]
+  },
+  "alert_on": [
+    "value_changed",
+    "claim_without_proof",
+    "source_blocked",
+    "check_missed",
+    "done"
+  ],
+  "check_times": {
+    "days": [
+      1,
+      2,
+      3,
+      4,
+      5
+    ],
+    "times": [
+      "09:00",
+      "13:00",
+      "17:00"
+    ]
+  },
+  "stuck_after_days": 2,
+  "stop_when": "done_or_expired",
+  "stop_reason": null
+}
