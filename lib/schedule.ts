@@ -44,6 +44,27 @@ export function slotsBetween(checkTimes: CheckTimes, from: Date, to: Date): Date
   );
 }
 
+/**
+ * Missed check slots (R33, ADR 0028): slots with `since < slot` and
+ * `slot + GRACE_MINUTES min < now` (strict), ascending; `[]` when `now <= since`.
+ * `since` is the last check time, or go-live (`approved_at`) if the block was
+ * never checked. A check exactly at a slot covers it; a slot exactly
+ * `GRACE_MINUTES` before `now` is still in grace, so not missed.
+ */
+export function missedSlots(checkTimes: CheckTimes, since: Date, now: Date): Date[] {
+  const cutoff = now.getTime() - GRACE_MINUTES * 60_000;
+  // slotsBetween includes its upper bound; drop a slot at the cutoff to keep the rule strict.
+  return slotsBetween(checkTimes, since, new Date(cutoff)).filter((slot) => slot.getTime() < cutoff);
+}
+
+/**
+ * Whether the block is late (R33, ADR 0028): `missedSlots(...).length > 0`.
+ * `since` is the last check time, or go-live (`approved_at`) if never checked.
+ */
+export function isLate(checkTimes: CheckTimes, since: Date, now: Date): boolean {
+  return missedSlots(checkTimes, since, now).length > 0;
+}
+
 /** The first check slot strictly after `after`. Throws if `check_times` has no days or no times. */
 export function nextSlot(checkTimes: CheckTimes, after: Date): Date {
   if (checkTimes.days.length === 0) throw new Error("nextSlot: check_times.days is empty, so there is no next slot.");
