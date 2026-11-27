@@ -16,7 +16,7 @@ The §8 wording of R2–R8 leaves details open that tests must pin down. "Expire
   - Worker (R32, M5): the block stops as `expired` once `sgtDate(now) > expires_on`.
 - **R3 checks format only.** 1–3 entries (one reason for the count), each matching `/^T-\d+$/` (one reason per bad entry). `"mobile release"` and `"t-101"` fail. A well-formed ID for a thread that doesn't exist (H-002's `T-104`) passes lint; the reader catches it in M4.
 - **R4 vague phrases.** Case-insensitive; the phrase must start at a word boundary: `/\b(keep an eye|monitor|track|status of|follow up|asap|soon)/i`. "Tracking" and "monitoring" match; "racetrack" doesn't. One R4 reason lists every phrase found.
-- **R4 one sentence:** no `.`, `!` or `?` followed by more non-space text. "Done. Then more." fails; a trailing period passes.
+- **R4 one sentence:** no run of `.`, `!` or `?` followed by more non-space text. A run counts as one end mark. "Done. Then more." fails; a trailing period, "..." or "?!" passes. (Run rule amended 2026-11-28 at the milestone check-in.)
 - **R4 words:** split on whitespace; more than 30 fails. Too long and not one sentence are separate R4 reasons.
 - **R5:** an `items` object with zero items fails. Each item needs ≥ 2 values. A proof rule fails if it has a key other than `requires` or `author_in`, a `requires` entry other than `url`/`login`, or an empty `author_in`.
 - **R8 `check_times`:** at least one day and one time. Days are integers 1–7 (ISO, Monday = 1). Times are `HH:MM` from 00:00 to 23:59 (`"9:00"` and `"25:00"` fail). No duplicate days or times. Only the keys `days` and `times` (others, e.g. `tz`, fail).

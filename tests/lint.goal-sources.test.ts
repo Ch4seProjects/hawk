@@ -282,6 +282,38 @@ describe("lintBlock: R4 one sentence", () => {
     const reasons = lint(withField("goal", "Done? Then more"));
     expect(reasons.map((r) => [r.rule, r.field])).toEqual([["R4", "goal"]]);
   });
+
+  // ADR 0027 decision 4: a run of end marks counts as one end mark.
+  it('R4: one sentence ending in a run of periods ("...") passes', () => {
+    expect(lint(withField("goal", "Maya confirms both apps work..."))).toEqual([]);
+  });
+
+  it('R4: one sentence ending in a mixed run ("?!") passes', () => {
+    expect(lint(withField("goal", "Maya confirms both apps work?!"))).toEqual([]);
+  });
+
+  it('R4: one sentence ending in a repeated mark ("!!") passes', () => {
+    expect(lint(withField("goal", "Maya confirms both apps work!!"))).toEqual([]);
+  });
+
+  it('R4: a trailing run ("...") followed only by spaces passes', () => {
+    expect(lint(withField("goal", "Maya confirms both apps work...   "))).toEqual([]);
+  });
+
+  it('R4: text after a run ("Builds are out... Maya tests them.") gives one R4 reason on `goal`', () => {
+    const reasons = lint(withField("goal", "Builds are out... Maya tests them."));
+    expect(reasons.map((r) => [r.rule, r.field])).toEqual([["R4", "goal"]]);
+  });
+
+  it('R4: text after a mixed run ("Done?! Then more") gives one R4 reason on `goal`', () => {
+    const reasons = lint(withField("goal", "Done?! Then more"));
+    expect(reasons.map((r) => [r.rule, r.field])).toEqual([["R4", "goal"]]);
+  });
+
+  it('R4: "e.g." mid-goal counts as more than one sentence (accepted consequence, ADR 0027)', () => {
+    const reasons = lint(withField("goal", "Maya confirms, e.g. by logging in, that both apps work."));
+    expect(reasons.map((r) => [r.rule, r.field])).toEqual([["R4", "goal"]]);
+  });
 });
 
 describe("lintBlock: R4 separate reasons", () => {

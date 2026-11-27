@@ -132,8 +132,12 @@ const checkSources: RuleCheck = (block, valid) => {
 
 const VAGUE_PHRASES = /\b(keep an eye|monitor|track|status of|follow up|asap|soon)/gi;
 const MAX_GOAL_WORDS = 30;
-/** A sentence end with more text after it, so the goal is more than one sentence (ADR 0027). */
-const SENTENCE_BREAK = /[.!?]\s*\S/;
+/**
+ * A sentence end with more text after it, so the goal is more than one sentence (ADR 0027).
+ * A run of end marks ("...", "?!", "!!") counts as one end mark; only non-space,
+ * non-end-mark text after the run counts as a second sentence.
+ */
+const SENTENCE_BREAK = /[.!?]+\s*[^.!?\s]/;
 
 /** R4: the goal is one sentence, at most 30 words, with no vague phrase; each a separate reason. */
 const checkGoal: RuleCheck = (block, valid) => {
