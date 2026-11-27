@@ -49,6 +49,9 @@ Spec updates (documentation agent): §7 threads table and Thread shape gain `acc
 {
   "block_id": "H-001",
   "start": "2026-11-16T08:00:00+08:00",
+  "start_events": [                      // before the first slot: Maya approves v1 (demo Part 1)
+    { "type": "version_approved", "version": 1, "by": "u_maya", "at": "2026-11-16T08:00:00+08:00" }
+  ],
   "slots": [
     {
       "at": "2026-11-16T09:00:00+08:00",
@@ -63,7 +66,7 @@ Spec updates (documentation agent): §7 threads table and Thread shape gain `acc
       "alerts": [{ "type": "source_blocked" }],   // type + item only; wording is M5
       "blocked_sources": ["T-103"],
       "missed_checks_new": [],
-      "stuck": false,
+      "stuck": false,                    // null when skipped (no check ran)
       "status_after": "live",
       "events_after": []                 // e.g. { "type": "version_created", "version": 2 }
     }
@@ -150,3 +153,5 @@ Always:
 - **Check `status` with a blocked source:** M4/M5 (see §2 spec gaps).
 - **When a missed check is recorded, and R35 stuck:** M3; the answer key may be amended then.
 - **Draft H-002 on the dashboard:** M8.
+- **`Observation.ai_value` when the AI output is invalid** (R20 → `unclear`, `invalid_ai_output`): currently a required non-empty string; likely needs `null`. Decide in M5.
+- **`ItemState.since` once a value is stored:** slot time or message timestamp. Test fixtures use slot times; decide in M5.

@@ -281,10 +281,10 @@ Status `draft`; never goes live. Used for demo moment 1 and the R9 test ([ADR 00
 {
   block_id: "H-001";
   last_seen: Record<ThreadId, MessageId | null>;
-  items: Record<ItemName, { value: Value | "not_recorded"; since: string; proof?: ProofRef }>;
+  items: Record<ItemName, { value: Value | "not_recorded"; since: string | null; proof?: ProofRef }>;
   observations: Array<{
     message_id; thread_id; author_id; timestamp; block_version;
-    item; ai_value; stored_value; quote; link;
+    item; ai_value; stored_value: Value | null; quote; link;
     verdict: "accepted" | "duplicate" | "downgraded_to_claimed" | "rejected" | "unclear";
     reason?: string;
   }>;
@@ -292,7 +292,13 @@ Status `draft`; never goes live. Used for demo moment 1 and the R9 test ([ADR 00
   missed_checks: Array<{ slot: string; detected_at: string }>;
   alerts: Array<{ at: string; type: AlertType; item?: string; text: string; observation_ref?: string }>;
 }
+
+type ProofRef = { message_id; thread_id; author_id; timestamp; quote; link };
 ```
+
+- **`since`** is `null` while an item is `not_recorded`: Hawk has not seen a value yet, so it records no date rather than inventing one (R34). Once a value is stored, `since` is an `+08:00` timestamp.
+- **`stored_value`** is `null` when nothing is stored, e.g. a `rejected` reading such as M07's `confirmed` from Kim (R27).
+- **`ProofRef`** points at the message that proved the current value (e.g. M08 in T-102 by `u_raj` for Android `access_ready`), with its quote and link.
 
 ### Clock (`data/state/clock.json`)
 
@@ -565,7 +571,7 @@ Week of **Mon 16 – Mon 23 Nov 2026** (fictional; all names, links and logins a
 
 Stored as machine-readable `docs/answer-key.json` and checked by `npm run verify`.
 
-The JSON is organised **per check slot**, not per message ([ADR 0025](adr/0025-answer-key-per-check-slot.md)): `block_id`, `start`, and 17 `slots` following "Check schedule and events" below. Each slot has `at`, `run` (false for the skipped Thu 13:00), `block_version`, `messages_read`, `observations` (per message: `message_id`, `item`, `verdict`, `stored_value`), `no_reading_messages`, `items_after`, `alerts` (type and item), `blocked_sources`, `missed_checks_new`, `stuck`, `status_after` and `events_after`. M07's entry is `rejected` (`confirm_requires_manager`) with `or_no_readings: true`, so either outcome above passes. Check `status` is left out until M4/M5. Provisional until M3: the Thu 13:00 miss is recorded at the Thu 17:00 run, and `stuck` is true at Thu 09:00, Thu 17:00 and Fri 09:00.
+The JSON is organised **per check slot**, not per message ([ADR 0025](adr/0025-answer-key-per-check-slot.md)): `block_id`, `start`, `start_events` (Maya's v1 approval at Mon 16 08:00, before the first slot), and 17 `slots` following "Check schedule and events" below. Each slot has `at`, `run` (false for the skipped Thu 13:00), `block_version`, `messages_read`, `observations` (per message: `message_id`, `item`, `verdict`, `stored_value`), `no_reading_messages`, `items_after`, `alerts` (type and item), `blocked_sources`, `missed_checks_new`, `stuck`, `status_after` and `events_after`. On the skipped Thu 13:00 slot no check runs, so `block_version` and `stuck` are both `null`. M07's entry is `rejected` (`confirm_requires_manager`) with `or_no_readings: true`, so either outcome above passes. Check `status` is left out until M4/M5. Provisional until M3: the Thu 13:00 miss is recorded at the Thu 17:00 run, and `stuck` is true at Thu 09:00, Thu 17:00 and Fri 09:00.
 
 ### Check schedule and events
 
