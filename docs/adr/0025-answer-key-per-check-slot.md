@@ -17,7 +17,7 @@ Spec §12 gives the answer key as a table per message (state, verdict and alert 
 - Check `status` is **left out** until M4/M5 decide whether a blocked source makes a check `ok` or `partial`.
 - **Provisional until Milestone 3:** the missed Thu 13:00 check is recorded at the Thu 17:00 run, and `stuck: true` is set at Thu 09:00, Thu 17:00 and Fri 09:00.
 - Block v2 as a seed file is **deferred to M6**. The key records the Wed edit and approval as `events_after` and the version per slot.
-- **Amended 2026-11-28 (while writing the M1 tests):** a top-level `start_events` records Maya's v1 approval before the first slot; a skipped slot has `block_version: null` and `stuck: null`; observations may also carry `reason` and `or_no_readings`; events carry `by` for approvals and an optional `at`.
+- **Amended 2026-11-28 (while writing the M1 tests):** a top-level `start_events` records Maya's v1 approval before the first slot; a skipped slot has `block_version: null` and `stuck: null`; observations may also carry `reason` and `or_no_readings`; events carry `by` for approvals and an optional `at`. The matching history shapes in spec §7 were clarified at the same time: `since` is `null` while an item is `not_recorded` (R34), `stored_value` is `null` when nothing is stored, and `ProofRef` is defined.
 
 ## Alternatives considered
 

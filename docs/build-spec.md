@@ -713,6 +713,8 @@ All resolved on 2026-11-27 (Milestone 0).
 - **Draft blocks on the dashboard (M8).** Whether and where `H-002` (status `draft`, fails lint) appears.
 - **Check status when a source is blocked (M4/M5).** §7 has `status: "ok" | "partial"` plus `blocked_sources`; R21 makes AI failure `partial`, but nothing says whether a blocked source does. The answer key leaves check `status` out until decided ([ADR 0025](adr/0025-answer-key-per-check-slot.md)).
 - **Block v2 seed file for verify (M6).** The Wed edit (drop T-103, add a lookalike to `not_counted`) as a seed file. The answer key records the edit and approval as events for now ([ADR 0025](adr/0025-answer-key-per-check-slot.md)).
+- **`Observation.ai_value` for invalid AI output (M5).** R20 stores it as `unclear` with `invalid_ai_output`, so there may be no AI value; the schema currently requires a non-empty string.
+- **`ItemState.since` once a value is stored (M5).** Slot time or message timestamp; M1 test fixtures use slot times.
 
 ### Candidate "one question for the manager"
 - Where will managers submit requests: in Hawk, in Slack, or through the coordinator?

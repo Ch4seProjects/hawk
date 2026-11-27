@@ -20,7 +20,7 @@ M1 is mostly shape, not rules. Tests without a rule use an area tag (ADR 0016): 
 |---|---|---|---|
 | R34 | Untracked item state is `not_recorded`, never invented | `tests/schemas.history.test.ts` | `lib/schemas/history.ts` |
 | R14 (shape only) | Each observation records its `block_version` | `tests/schemas.history.test.ts` | `lib/schemas/history.ts` |
-| R12 (shape only) | `request` is stored as written (seed H-001 has the exact §1 text) | `tests/seed.test.ts` | `data/seed/blocks/H-001.v1.json` |
+| R12 (shape only) | `request` is stored as written (seed H-001 has the exact §1 text) | `tests/seed.blocks.test.ts` | `data/seed/blocks/H-001.v1.json` |
 
 ## 2. Decisions
 
@@ -134,7 +134,7 @@ Always:
 - [x] `npm test`, `npm run typecheck`, `npm run lint` green
 - [x] Every rule in scope has a test titled with its ID, committed before or with its code. Proven by: `git log` order, test titles. **Evidence:** R34/R14 in `tests/schemas.history.test.ts`, R12 in `tests/seed.blocks.test.ts`; each batch commit contains its tests and code together
 - [x] Decisions recorded as ADRs with spec updates. **Evidence:** ADRs 0023–0025 new; 0010, 0015, 0016, 0017 amended; spec §6, §7, §12, §14, §16 updated
-- [ ] merge-reviewer: PASS
+- [x] merge-reviewer: PASS (2026-11-28, no must-fix; nits addressed)
 
 ## 6. Verification (at close, before merge-reviewer)
 
