@@ -319,7 +319,7 @@ data/seed/                people.json, threads.json, messages.json, blocks/   (r
 data/state/               clock.json, blocks/, history/                        (reset copies from seed; git-ignored)
 prompts/                  reader.v1.md
 fixtures/                 mock AI readings: readings.json, adversarial.json
-lib/                      clock, schedule, lint, reader, ai/, checks, worker, history, dashboard view-model
+lib/                      clock, sgt (Singapore date helper), schedule, lint, reader, ai/, checks, worker, history, dashboard view-model
 lib/schemas/              zod schemas: common, chat, block, history, clock, answer-key; index.ts re-exports (import from @/lib/schemas)
 app/                      dashboard page, history page, thread viewer, api/dev/*
 scripts/                  reset, check, verify (CLI entry points, run with tsx)
@@ -329,7 +329,7 @@ docs/adr/                 template.md, 0001-…md (architecture decision records
 docs/plans/               milestone-N-<slug>.md (one plan per milestone)
 ```
 
-Layout confirmed in Milestone 0: [ADR 0015](adr/0015-folder-layout-and-tooling.md) (amended in Milestone 1 for `lib/schemas/`). No `src/` directory.
+Layout confirmed in Milestone 0: [ADR 0015](adr/0015-folder-layout-and-tooling.md) (amended in Milestone 1 for `lib/schemas/`). No `src/` directory. `lib/sgt.ts` (`sgtDate(now)`, the `YYYY-MM-DD` date in Asia/Singapore) was added in Milestone 2 ([ADR 0027](adr/0027-lint-rule-details.md)).
 
 ---
 
@@ -337,15 +337,17 @@ Layout confirmed in Milestone 0: [ADR 0015](adr/0015-folder-layout-and-tooling.m
 
 ### Block and lint (code)
 
-- **R1** A block must have every required field: `id`, `version`, `request`, `goal`, `sources`, `people_who_count`, `items`, `done_when`, `alert_on`, `check_times`, `expires_on`. (Proof rules live inside `items`; see ADR 0019.)
-- **R2** `expires_on` is required and must be after `now`.
-- **R3** `sources` has 1–3 entries, each an exact thread ID (`T-\d+`). No search terms.
-- **R4** `goal` is one sentence, ≤ 30 words, and contains none of the vague phrases list (`keep an eye`, `monitor`, `track`, `status of`, `follow up`, `asap`, `soon`).
-- **R5** Every item has ≥ 2 values in `items.<name>.values`, and each value's proof rule is valid (`requires` uses only `url`/`login`; `author_in` is a non-empty list).
+Lint is a pure function, `lintBlock(raw, { now, people })`, that never throws and returns a list of reasons; an empty list means the block passes ([ADR 0026](adr/0026-lint-contract.md)).
+
+- **R1** A block must have every required field, each of the right basic type ([ADR 0026](adr/0026-lint-contract.md)): `id`, `version`, `request`, `goal`, `sources`, `people_who_count`, `items`, `done_when`, `alert_on`, `check_times`, `expires_on`. (Proof rules live inside `items`; see ADR 0019.) A missing or wrongly typed field gives one R1 reason, and rules that depend on it are skipped. A malformed `done_when` is R1; R6 only checks its references.
+- **R2** `expires_on` is required, is a real `YYYY-MM-DD` date, and is today or later in Singapore (`expires_on >= sgtDate(now)`). A block runs through the end of its `expires_on` day, Singapore time ([ADR 0027](adr/0027-lint-rule-details.md)).
+- **R3** `sources` has 1–3 entries, each an exact thread ID (`/^T-\d+$/`). No search terms. Lint checks the format only; a well-formed ID for a thread that doesn't exist (H-002's `T-104`) is caught by the reader at read time ([ADR 0027](adr/0027-lint-rule-details.md)).
+- **R4** `goal` is one sentence, ≤ 30 words, and contains none of the vague phrases list (`keep an eye`, `monitor`, `track`, `status of`, `follow up`, `asap`, `soon`). Phrases match case-insensitively from a word boundary (`/\b(keep an eye|monitor|track|status of|follow up|asap|soon)/i`), so "Tracking" matches and "racetrack" doesn't; one reason lists every phrase found. One sentence = no run of `.`, `!` or `?` followed by more non-space text (so a goal may end in "..." or "?!"). Words are split on whitespace. Too long and not one sentence are separate reasons ([ADR 0027](adr/0027-lint-rule-details.md)).
+- **R5** `items` has at least one item; every item has ≥ 2 values in `items.<name>.values`, and each value's proof rule is valid (only the keys `requires` and `author_in`; `requires` uses only `url`/`login`; `author_in` is a non-empty list) ([ADR 0027](adr/0027-lint-rule-details.md)).
 - **R6** `done_when` references only defined items and their allowed values (the keys of `items.<name>.values`).
 - **R7** `people_who_count` and every `author_in` ID (inside `items.<name>.values`) exist in `people.json`.
-- **R8** `alert_on` uses only named events; `check_times` are valid days/times.
-- **R9** Lint returns **all** failures with plain-English reasons (for the coordinator), not just the first.
+- **R8** `alert_on` is a non-empty list using only the five named events (R36). `check_times` has at least one day and one time; days are integers 1–7 (ISO, Monday = 1); times are `HH:MM` from 00:00 to 23:59; no duplicates; only the keys `days` and `times` ([ADR 0027](adr/0027-lint-rule-details.md)).
+- **R9** Lint returns **all** failures with plain-English reasons (for the coordinator), not just the first. Each reason is `{ rule, field, message }`: `rule` is R1–R8, `field` a dotted path (`sources.4`, `items.apps.values`), `message` plain English naming the offending value. Order: by rule, then by field order in the block, so the result is deterministic ([ADR 0026](adr/0026-lint-contract.md)).
 - **R10** A block that isn't `live` with `approved_by` set never runs.
 
 ### Versioning and approval
@@ -388,7 +390,7 @@ Applied in this order; the first failure decides the verdict.
 ### Done, stop, time
 
 - **R31** Done is decided by code from `done_when` only. When true → alert `done`, status `stopped`, reason `done`. Later checks skip the block.
-- **R32** If `now` is past `expires_on` → status `stopped`, reason `expired`, with an alert.
+- **R32** If `now` is past `expires_on` → status `stopped`, reason `expired`, with an alert. "Past" means the Singapore date is after `expires_on` (`sgtDate(now) > expires_on`), so the block still runs on its last day ([ADR 0027](adr/0027-lint-rule-details.md)).
 - **R33** **Missed check**: an expected slot from `check_times` passed (plus 15 min grace) with no check at or after it → record in `missed_checks`, alert once, show last-checked in red until the next successful check.
 - **R34** Never invent a date or fact. Anything not tracked displays as "not recorded".
 - **R35** No item change for `stuck_after_days` weekdays → card shows "no change for N days" and moves to Needs attention.
@@ -711,6 +713,8 @@ All resolved on 2026-11-27 (Milestone 0).
 
 - **R35 "stuck" definition (M3).** The schedule expects "no change for 2 days" at Thu 09:00, but the last change was Tue around 11:30–13:00, under 48 hours earlier. That only works if days are counted by date, as weekdays, not as elapsed time. Define it precisely in the M3 plan. The answer key's `stuck` flags (Thu 09:00, Thu 17:00, Fri 09:00) are provisional until then ([ADR 0025](adr/0025-answer-key-per-check-slot.md)).
 - **Draft blocks on the dashboard (M8).** Whether and where `H-002` (status `draft`, fails lint) appears.
+- **Approval gate (M8).** Approve only a version that lints clean **and** parses with the strict `BlockSchema` ([ADR 0023](adr/0023-strict-block-schema-lint-reads-raw.md)); lint checks rules, not every field.
+- **Duplicate sources (M4).** Lint doesn't reject them; the reader reads each listed thread once.
 - **Check status when a source is blocked (M4/M5).** §7 has `status: "ok" | "partial"` plus `blocked_sources`; R21 makes AI failure `partial`, but nothing says whether a blocked source does. The answer key leaves check `status` out until decided ([ADR 0025](adr/0025-answer-key-per-check-slot.md)).
 - **Block v2 seed file for verify (M6).** The Wed edit (drop T-103, add a lookalike to `not_counted`) as a seed file. The answer key records the edit and approval as events for now ([ADR 0025](adr/0025-answer-key-per-check-slot.md)).
 - **`Observation.ai_value` for invalid AI output (M5).** R20 stores it as `unclear` with `invalid_ai_output`, so there may be no AI value; the schema currently requires a non-empty string.
