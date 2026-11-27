@@ -19,7 +19,10 @@ Milestone: **$ARGUMENTS** (from `docs/build-spec.md` §14). If no number was giv
 - Each answer that is a significant decision becomes an ADR plus a spec update (use the `documentation` agent).
 
 ## 3. Write the plan
-Create `docs/plans/milestone-<N>-<slug>.md` from [template.md](template.md). Every rule in scope gets a row in the TDD table: the red test (file and title starting with the rule ID), the green code (module), and the commit. Keep steps small enough to check in after each.
+Create `docs/plans/milestone-<N>-<slug>.md` from [template.md](template.md).
+- **Goal:** one outcome sentence, the §14 row and demo moments it serves, and what is out of scope.
+- **Steps:** every rule in scope gets a row in the TDD table: the red test (file and title starting with the rule ID), the green code (module), and the commit. Keep steps small enough to check in after each.
+- **Acceptance criteria:** each one names how it is proven (a command and its expected result, or an observable outcome). Rewrite any criterion that can't be checked.
 
 ## 4. Get approval
 Show a short summary and wait for the user's explicit approval. Don't create the branch or write code before that.
@@ -36,6 +39,7 @@ Show a short summary and wait for the user's explicit approval. Don't create the
 3. After each step, show what changed and the test results, and check in before the next step.
 
 ## 6. Close
+- **Verification:** fill in the plan's Verification table. Use **test-runner** for `npm test`, `typecheck`, `lint` (and `verify` from M6). If runtime files changed (`package.json`, `scripts/`, `app/`, `lib/`, Docker files), also run `docker compose up` (serves :3000) and `docker compose run --rm app npm test`. Tick each acceptance criterion with its evidence; any unmet criterion goes back through the TDD loop.
 - **ux-reviewer** if the milestone touched UI.
 - **merge-reviewer** on the branch; fix must-fix findings through the same loop until PASS.
 - Ask the user, then `git merge --no-ff` into `main` with a `chore: merge milestone <N> <slug>` subject, and push when they approve.
