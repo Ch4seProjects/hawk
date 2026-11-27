@@ -14,6 +14,21 @@ export function sgtDate(now: Date): string {
   return `${part("year")}-${part("month")}-${part("day")}`;
 }
 
+/** Singapore's fixed UTC offset in milliseconds; it has no DST (ADR 0010). */
+const SGT_OFFSET_MS = 8 * 60 * 60 * 1000;
+
+/**
+ * `date` as ISO 8601 in Singapore time to the second, e.g. `2026-11-15T16:00:00Z`
+ * → `2026-11-16T00:00:00+08:00` (ADR 0010, ADR 0028). Milliseconds are truncated,
+ * not rounded. Uses fixed +8h UTC arithmetic, never local getters, so the result
+ * does not depend on the process timezone. Throws on an invalid Date.
+ */
+export function toSgtIso(date: Date): string {
+  const ms = date.getTime();
+  if (Number.isNaN(ms)) throw new Error("toSgtIso: expected a valid Date, got an invalid Date.");
+  return `${new Date(ms + SGT_OFFSET_MS).toISOString().slice(0, 19)}+08:00`;
+}
+
 const DATE_RE = /^(\d{4})-(\d{2})-(\d{2})$/;
 
 /** Parses `YYYY-MM-DD` to UTC midnight of that calendar date; date arithmetic only, never local getters. */
