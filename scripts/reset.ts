@@ -1,7 +1,13 @@
 // npm run reset: restore data/state from data/seed and set the clock to the start of the week.
-// Stub (Milestone 0): only makes sure data/state exists so `docker compose up` can start.
-// The seed copy and clock reset arrive in Milestone 1.
-import { mkdirSync } from "node:fs";
+import path from "node:path";
+import { resetState, SIM_START } from "@/lib/state";
 
-mkdirSync("data/state", { recursive: true });
-console.log("reset: data/state ready (seed copy arrives in Milestone 1)");
+const SEED = "data/seed";
+const STATE = "data/state";
+
+resetState({
+  seedDir: path.resolve(process.cwd(), SEED),
+  stateDir: path.resolve(process.cwd(), STATE),
+  start: SIM_START,
+});
+console.log(`reset: ${STATE} restored from ${SEED}, clock at ${SIM_START}`);
