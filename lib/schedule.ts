@@ -75,3 +75,39 @@ export function nextSlot(checkTimes: CheckTimes, after: Date): Date {
   if (!next) throw new Error("nextSlot: no slot within a week; check_times.days must use ISO weekdays 1–7.");
   return next;
 }
+
+/**
+ * The N in "no change for N days" (R35, ADR 0029): the number of Singapore
+ * calendar dates `d` with `sgtDate(lastChangeAt) < d ≤ sgtDate(now)` whose ISO
+ * weekday is in `checkDays`. Counted by date, not elapsed time; 0 when `now`
+ * is on or before the date of `lastChangeAt`. `lastChangeAt` is the latest
+ * item `since`, or go-live (`approved_at`) if no item has changed; the caller
+ * computes it.
+ */
+export function quietDays(checkDays: number[], lastChangeAt: Date, now: Date): number {
+  const days = new Set(checkDays);
+  const start = sgtDate(lastChangeAt);
+  // datesSpanned counts the change date itself; the quiet dates are the ones after it.
+  const after = datesSpanned(lastChangeAt, now) - 1;
+  let count = 0;
+  for (let i = 1; i <= after; i++) {
+    if (days.has(isoWeekday(addDays(start, i)))) count++;
+  }
+  return count;
+}
+
+/**
+ * Whether the block is stuck (R35, ADR 0029): `stuck_after_days > 0` and
+ * `quietDays(check_times.days, lastChangeAt, now) ≥ stuck_after_days`.
+ * `stuck_after_days: 0` turns the check off. `lastChangeAt` is the latest
+ * item `since`, or go-live (`approved_at`) if no item has changed; the caller
+ * computes it.
+ */
+export function isStuck(
+  block: { check_times: CheckTimes; stuck_after_days: number },
+  lastChangeAt: Date,
+  now: Date,
+): boolean {
+  if (block.stuck_after_days <= 0) return false;
+  return quietDays(block.check_times.days, lastChangeAt, now) >= block.stuck_after_days;
+}
