@@ -80,7 +80,7 @@ Each decision becomes an ADR (§6 below) and a spec update (§7 below).
 | `dev` | `next dev` |
 | `build` | `next build` |
 | `start` | `next start` |
-| `lint` | `eslint .` |
+| `lint` | `eslint` (ESLint 9 lints the project by default; same as `eslint .`) |
 | `typecheck` | `next typegen && tsc --noEmit` (route types such as `LayoutProps` must exist before `tsc` on a fresh clone) |
 | `test` | `vitest run --passWithNoTests` |
 | `test:watch` | `vitest` |
@@ -154,16 +154,18 @@ Known limit: an agent with Bash could still change files through shell commands.
 |---|---|---|
 | `$schema` | `https://json.schemastore.org/claude-code-settings.json` | Editor validation |
 | `attribution` | `{ "commit": "", "pr": "" }` | No Claude credits in commits or PRs (your rule) |
-| `permissions.allow` | `npm run *`, `npm test *`, `npx vitest *`, `npx tsc *`, `npx eslint *`, `git status/diff/log/show/branch *`, `docker compose *` | Normal inner loop runs without prompts |
-| `permissions.ask` | `npm install *`, `npm i *`, `npm uninstall *`, `git commit *`, `git merge *`, `git push *` | No dependency without asking. You see every commit, merge and push |
-| `permissions.deny` | `Read(./.env)`, `Read(./.env.*)`, carve-out `!.env.example`; `git push --force *`; `rm -rf *` | Claude never reads the API key; no destructive commands |
+| `permissions.allow` | `npm run *`, `npm test *`, `npx vitest *`, `npx tsc *`, `npx eslint *`, `git status/diff/log/show *`, `docker compose *` (not `git branch *`, which includes `-D`) | Normal inner loop runs without prompts |
+| `permissions.ask` | `npm install *`, `npm i *`, `npm uninstall *`, `git commit *`, `git merge *`, `git push *`; `Remove-Item *` (PowerShell) | No dependency without asking. You see every commit, merge, push and delete |
+| `permissions.deny` | `Read(./.env)`, `Read(./.env.*)`, carve-out `!.env.example`; `git push --force *` / `-f *`; `rm -rf *` | Claude never reads the API key; no destructive commands |
+
+Every Bash command rule also has a `PowerShell(...)` copy: on Windows, Claude Code runs commands through its PowerShell tool, and the docs don't say whether Bash rules cover it.
 
 **Hooks.** Node scripts, no dependencies, so they work on Windows (Git Bash) and Mac/Linux. They block with exit code 2 and a plain-English reason.
 
 | Hook | Event and matcher | Blocks | Why |
 |---|---|---|---|
 | `guard-hard-rules.mjs` | `PreToolUse` on `Edit\|Write` | In `.ts`/`.tsx` files: `new Date()` with **no arguments** and `Date.now()` (`new Date("2026-…")` is allowed); `eval(` and `new Function(`. In `lib/reader*`: file-write or send calls (`writeFile`, `appendFile`, `createWriteStream`, `rm`, `unlink`, `rename`, exported `write*`/`send*`/`post*` functions). In any file: an `sk-ant-…` key or `NEXT_PUBLIC_*` around the API key | Enforces "pass `now`", "no eval", "reader has no write functions" and "key never in client or committed files" |
-| `guard-commit-msg.mjs` | `PreToolUse` on `Bash` with `if: "Bash(git commit *)"` | A first line not matching `type(scope)!: summary` (types: feat, fix, docs, style, refactor, perf, test, build, ci, chore, revert); any `Co-Authored-By:` or "Generated with Claude" line | Conventional Commits, no attribution |
+| `guard-commit-msg.mjs` | `PreToolUse` on `Bash\|PowerShell`; the script itself filters for `git commit` and reads `-m`/`-am`/`--message`, heredocs and PowerShell here-strings | A first line not matching `type(scope)!: summary` (types: feat, fix, docs, style, refactor, perf, test, build, ci, chore, revert); any `Co-Authored-By:` or "Generated with Claude" line | Conventional Commits, no attribution |
 | `guard-agent-scope.mjs` | `PreToolUse` on `Edit\|Write` inside the agent's frontmatter `hooks` | Edits outside an agent's allowed paths (table in §3) | Makes TDD roles a real limit, not just an instruction |
 
 Deliberately left out: run-tests-on-edit and end-of-turn test hooks (red tests are expected during TDD), session-start context (low value).

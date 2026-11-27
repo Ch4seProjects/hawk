@@ -13,12 +13,13 @@ The build is done with Claude Code across several sessions. The workflow (spec-d
 - **`CLAUDE.md`:** short. Project summary, stack, commands, hard rules, workflow, and pointers to the docs. It imports `@AGENTS.md` (Next.js version notes).
 - **`.claude/settings.json`:**
   - `attribution: { commit: "", pr: "" }`
-  - **allow:** npm run/test, vitest, tsc, eslint, read-only git, `docker compose`
-  - **ask:** `npm install` / `npm i` / `npm uninstall`, `git commit` / `merge` / `push`
-  - **deny:** reading `.env` / `.env.*` (except `.env.example`), `git push --force`, `rm -rf`
+  - **allow:** npm run/test, vitest, tsc, eslint, read-only git (`status`, `diff`, `log`, `show`; not `branch`, which can delete), `docker compose`
+  - **ask:** `npm install` / `npm i` / `npm uninstall`, `git commit` / `merge` / `push`, and PowerShell `Remove-Item`
+  - **deny:** reading `.env` / `.env.*` (except `.env.example`), `git push --force` / `-f`, `rm -rf`
+  - Every command rule exists as both `Bash(...)` and `PowerShell(...)`: on Windows, Claude Code runs commands through its PowerShell tool, and the docs don't say whether Bash rules cover it.
 - **Hooks** (`.claude/hooks/*.mjs`, plain Node, no dependencies, exit code 2 blocks with a reason):
   - `guard-hard-rules`: no argument-less `new Date()` or `Date.now()`, no `eval` / `new Function`, no write/send functions in the reader, no API key or `NEXT_PUBLIC_` key.
-  - `guard-commit-msg`: Conventional Commits, no `Co-Authored-By` or "Generated with Claude" lines.
+  - `guard-commit-msg`: Conventional Commits, no `Co-Authored-By` or "Generated with Claude" lines. It runs on every `Bash|PowerShell` call and filters for `git commit` inside the script; it reads `-m`/`-am`/`--message`, heredocs and PowerShell here-strings (not `-F <file>`).
   - `guard-agent-scope`: per-agent path limits.
 - **Agents** (`.claude/agents/`):
   - `test-writer` (edits only `tests/`, `fixtures/`)
@@ -40,3 +41,5 @@ The build is done with Claude Code across several sessions. The workflow (spec-d
 
 - Known gap: an agent with Bash could still change files through shell commands. The scope hooks cover the edit tools, and `merge-reviewer`'s git-history check is the backstop.
 - Hooks run through Git Bash on Windows and natively on Mac/Linux.
+- The hooks fail open: if their input can't be parsed, they exit 1, which doesn't block. This is deliberate, so a change in the hook input format can't block every edit; `merge-reviewer` is the backstop.
+- `Read(!.env.example)` in `deny` follows the documented `!` carve-out; `.env.example` stays readable either way.

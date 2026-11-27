@@ -10,7 +10,8 @@ if (!/\bgit\b(\s+-\S+(\s+\S+)?)*\s+commit\b/.test(cmd)) process.exit(0);
 
 // Collect the message from -m/--message args, bash heredocs and PowerShell here-strings.
 const parts = [];
-for (const m of cmd.matchAll(/(?:-m|--message)(?:\s+|=)(?:"((?:[^"\\`]|\\.|`.)*)"|'([^']*)')/g)) {
+// -m, combined short flags such as -am, or --message.
+for (const m of cmd.matchAll(/(?:^|\s)(?:-[a-zA-Z]*m|--message)(?:\s+|=)(?:"((?:[^"\\`]|\\.|`.)*)"|'([^']*)')/g)) {
   const value = m[1] ?? m[2] ?? "";
   // "$(cat <<'EOF' ...)" is a heredoc wrapper; its text is collected by the heredoc pattern below.
   if (!value.trimStart().startsWith("$(")) parts.push(value);
