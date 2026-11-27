@@ -29,7 +29,7 @@ The build is done with Claude Code across several sessions. The workflow (spec-d
   - `ux-reviewer` and `merge-reviewer` (read-only; merge-reviewer never merges)
 - **Skills** (`.claude/skills/`):
   - `plan-framework`: milestone plan procedure and template, including the TDD loop.
-  - `design-system`: placeholder v0 UI tokens and rules; loads for `app/**`.
+  - `design-system`: UI tokens and rules; loads for `app/**`. Baseline v1 (2026-11-28) adds UI/UX practice rules adapted from `frontend-design` and `ui-ux-pro-max` (neither installed); visual direction is pending a reference site and will get its own ADR.
 - Deliberately not added: hooks that run tests on every edit or at the end of a turn (red tests are expected during TDD), and session-start context.
 
 ## Alternatives considered

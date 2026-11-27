@@ -1,9 +1,9 @@
 @import "tailwindcss";
 
 /*
- * Design tokens: placeholder v0 (see .claude/skills/design-system/SKILL.md).
- * Refined once the design direction is set. Colour is never the only signal:
- * every state pill also shows its text label.
+ * Design tokens: baseline v1 (see .claude/skills/design-system/SKILL.md).
+ * Colours are PLACEHOLDERS until the design direction (a reference site) is set.
+ * Colour is never the only signal: every state pill also shows its text label.
  */
 @theme {
   /* Surfaces and text */
@@ -35,10 +35,31 @@
   --color-list-attention: #b45309;
   --color-list-watching: #1d4ed8;
   --color-list-stopped: #525252;
+
+  /* Keyboard focus ring (>= 3:1 against surface) */
+  --color-focus: #1d4ed8;
 }
 
 body {
   background: var(--color-surface);
   color: var(--color-ink);
   font-family: ui-sans-serif, system-ui, sans-serif;
+}
+
+/* Visible keyboard focus on every interactive element */
+:focus-visible {
+  outline: 2px solid var(--color-focus);
+  outline-offset: 2px;
+}
+
+/* Motion is feedback only, and off when the user asks for less motion */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  ::before,
+  ::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
 }

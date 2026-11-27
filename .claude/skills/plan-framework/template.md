@@ -4,7 +4,11 @@ Status: **draft** | approved YYYY-MM-DD | done YYYY-MM-DD
 Branch: `<type>/mN-<slug>`
 Source of truth: [`docs/build-spec.md`](../build-spec.md) §14 Milestone N
 
-One paragraph: what this milestone delivers and what it deliberately leaves out.
+## Goal
+
+- **Outcome:** one sentence, the observable result when this milestone is done.
+- **Serves:** spec §14 row N; demo moments … (or "none directly").
+- **Out of scope:** what this milestone deliberately leaves out, and which milestone picks it up.
 
 ## 1. Rules in scope
 
@@ -38,15 +42,28 @@ Each step: test-writer → test-runner (red) → code-writer → test-runner (gr
 
 ## 5. Acceptance criteria
 
+Each criterion names how it is proven: a command and its expected result, or an observable outcome. No criterion without a check.
+
 From spec §14:
-- [ ] …
+- [ ] … — proven by: `…` → …
 
 Always:
 - [ ] `npm test`, `npm run typecheck`, `npm run lint` green (and `npm run verify` from M6)
-- [ ] Every rule in scope has a test titled with its ID, committed before or with its code
+- [ ] Every rule in scope has a test titled with its ID, committed before or with its code — proven by: `git log` order, test titles
 - [ ] Decisions recorded as ADRs with spec updates
 - [ ] merge-reviewer: PASS
 
-## 6. Open items
+## 6. Verification (at close, before merge-reviewer)
+
+| Check | Command or action | Result |
+|---|---|---|
+| Unit tests | `npm test` | … |
+| Types | `npm run typecheck` | … |
+| Lint | `npm run lint` | … |
+| Answer key (from M6) | `npm run verify` | … |
+| Container (if runtime files changed: `package.json`, `scripts/`, `app/`, `lib/`, Docker files) | `docker compose up` serves :3000; `docker compose run --rm app npm test` | … |
+| Each acceptance criterion | its "proven by" check from §5 | ticked with evidence |
+
+## 7. Open items
 
 - …
