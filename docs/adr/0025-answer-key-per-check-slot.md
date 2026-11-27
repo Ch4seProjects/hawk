@@ -1,0 +1,28 @@
+# 0025. Answer key organised per check slot
+
+- **Status:** Accepted
+- **Date:** 2026-11-28
+- **Spec:** §12 (Answer key, Check schedule and events), R33, R35
+
+## Context
+
+Spec §12 gives the answer key as a table per message (state, verdict and alert after each one) and a separate table per check slot. `npm run verify` (Milestone 6) replays the week and compares against `docs/answer-key.json`, so the file needs one shape. Some outcomes are not decided yet.
+
+## Decision
+
+- `docs/answer-key.json` is organised **per check slot**: `block_id`, `start`, then `slots`, one per slot in the §12 schedule (17 slots, Mon 16 09:00 to Mon 23 13:00).
+- Each slot has `at`, `run` (false for the skipped Thu 13:00), `block_version`, `messages_read`, `observations` (one per expected reading: `message_id`, `item`, `verdict`, `stored_value`), `no_reading_messages`, `items_after`, `alerts` (type and item only), `blocked_sources`, `missed_checks_new`, `stuck`, `status_after`, `events_after`. The shape is in the [Milestone 1 plan](../plans/milestone-1-types-seed.md) §3.1 and enforced by `AnswerKeySchema`.
+- Per-message verdicts are nested in the slot that reads the message.
+- **M07** has `"verdict": "rejected", "reason": "confirm_requires_manager", "or_no_readings": true`: either outcome from §12 passes. Items and alerts are the same either way.
+- Check `status` is **left out** until M4/M5 decide whether a blocked source makes a check `ok` or `partial`.
+- **Provisional until Milestone 3:** the missed Thu 13:00 check is recorded at the Thu 17:00 run, and `stuck: true` is set at Thu 09:00, Thu 17:00 and Fri 09:00.
+- Block v2 as a seed file is **deferred to M6**. The key records the Wed edit and approval as `events_after` and the version per slot.
+
+## Alternatives considered
+
+- **Per message:** matches the first §12 table, but the worker runs per slot. Slot-level facts (blocked sources, missed checks, versions, stuck) would have nowhere to go.
+
+## Consequences
+
+- `verify` can compare state slot by slot, as the worker produces it.
+- M3 may amend the provisional fields; M4/M5 add check `status`; M6 adds the v2 block file.

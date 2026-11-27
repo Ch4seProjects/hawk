@@ -11,6 +11,8 @@ Spec §7 proposes a layout to be confirmed in Milestone 0. The current `create-n
 ## Decision
 
 - **Layout:** spec §7 as written, at the repo root with **no `src/`** (matches the Next 16 default): `app/`, `lib/`, `scripts/`, `tests/`, `fixtures/`, `prompts/`, `data/seed/`, `data/state/`, `docs/`, `docs/adr/`, `docs/plans/`, `.claude/`.
+- **Schemas:** `lib/schemas/` holds `common.ts`, `chat.ts`, `block.ts`, `history.ts`, `clock.ts`, `answer-key.ts` and `index.ts`, which re-exports the schemas and their `z.infer` types. Code and tests import from `@/lib/schemas`. (Amended 2026-11-28.)
+- **Seed JSON:** files in `data/seed/` are written by the `code-writer` agent, since no other agent's scope covers them. (Amended 2026-11-28.)
 - **Tests:** `tests/<module>.test.ts`, every test title starting with its rule ID (ADR 0016).
 - **Lint and format:** ESLint 9 with `eslint-config-next` (as generated); no Prettier. `next build` no longer lints, so `npm run lint` runs separately.
 - **Scripts:** `tsx` runs `scripts/*.ts` (it understands the `@/` alias).
