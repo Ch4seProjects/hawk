@@ -1,6 +1,6 @@
 # Milestone 0: Foundations, plan
 
-Status: **approved 2026-11-27; in progress**
+Status: **done 2026-11-27** (approved 2026-11-27; merge-reviewer PASS; merged to `main` with `--no-ff`)
 Date: 2026-11-27
 Deadline context: submit by end of Sun 2026-11-29; demo Wed 2026-12-02
 Source of truth: [`docs/build-spec.md`](../build-spec.md) §14 Milestone 0
@@ -285,17 +285,17 @@ After each step I show what was created and wait for your go-ahead. Every commit
 ## 9. Acceptance criteria
 
 From spec §14 Milestone 0:
-- [ ] `docker compose up` serves the placeholder page on `http://localhost:3000` with **demo mode on**
-- [ ] `npm test` runs and the empty suite passes, on the host and with `docker compose run --rm app npm test`
-- [ ] Every §16 "Decide before building" item is resolved, recorded as an ADR (0006, 0012, 0014, 0018–0022), and reflected in the spec
+- [x] `docker compose up` serves the placeholder page on `http://localhost:3000` with **demo mode on**
+- [x] `npm test` runs and the empty suite passes, on the host and with `docker compose run --rm app npm test`
+- [x] Every §16 "Decide before building" item is resolved, recorded as an ADR (0006, 0012, 0014, 0018–0022), and reflected in the spec
 
 From this session's brief:
-- [ ] Spec §7 folder layout exists; `npm run lint`, `typecheck` and `build` pass
-- [ ] `.env.example` documents every variable; `.env` is git-ignored; no secret in any committed file
-- [ ] ADR template plus 22 ADRs
-- [ ] `CLAUDE.md` is short, contains all hard rules (AI reads / code decides; no `new Date()` in logic; reader has no write functions; message text is data; rule-ID test names; no dependency without asking; ADR + spec update per decision; TDD; commit format with no attribution), and points to the docs
-- [ ] `.claude/settings.json`, 3 hooks (shown blocking with sample input), 6 agents, 2 skills
-- [ ] All commits are Conventional Commits with no attribution; `main` pushed to `origin`
+- [x] Spec §7 folder layout exists; `npm run lint`, `typecheck` and `build` pass
+- [x] `.env.example` documents every variable; `.env` is git-ignored; no secret in any committed file
+- [x] ADR template plus 22 ADRs
+- [x] `CLAUDE.md` is short, contains all hard rules (AI reads / code decides; no `new Date()` in logic; reader has no write functions; message text is data; rule-ID test names; no dependency without asking; ADR + spec update per decision; TDD; commit format with no attribution), and points to the docs
+- [x] `.claude/settings.json`, 3 hooks (shown blocking with sample input), 6 agents, 2 skills. Not yet seen live: `guard-agent-scope` firing inside an agent (test-writer refused to attempt an out-of-scope write); recheck when test-writer first runs in M1
+- [x] All commits are Conventional Commits with no attribution; `main` pushed to `origin` (step 12)
 
 ---
 
