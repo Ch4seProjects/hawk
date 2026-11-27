@@ -1,0 +1,44 @@
+@import "tailwindcss";
+
+/*
+ * Design tokens: placeholder v0 (see .claude/skills/design-system/SKILL.md).
+ * Refined once the design direction is set. Colour is never the only signal:
+ * every state pill also shows its text label.
+ */
+@theme {
+  /* Surfaces and text */
+  --color-surface: #ffffff;
+  --color-ink: #171717;
+  --color-ink-muted: #525252;
+  --color-line: #e5e5e5;
+
+  /* Item states (text colour on a tinted background, WCAG AA) */
+  --color-state-not-recorded: #525252;
+  --color-state-not-recorded-bg: #f5f5f5;
+  --color-state-in-review: #1d4ed8;
+  --color-state-in-review-bg: #dbeafe;
+  --color-state-link-only: #6d28d9;
+  --color-state-link-only-bg: #ede9fe;
+  --color-state-access-ready: #0f766e;
+  --color-state-access-ready-bg: #ccfbf1;
+  --color-state-claimed: #b45309;
+  --color-state-claimed-bg: #fef3c7;
+  --color-state-confirmed: #15803d;
+  --color-state-confirmed-bg: #dcfce7;
+
+  /* Signals */
+  --color-late: #b91c1c;
+  --color-blocked: #b91c1c;
+  --color-blocked-bg: #fee2e2;
+
+  /* The three lists */
+  --color-list-attention: #b45309;
+  --color-list-watching: #1d4ed8;
+  --color-list-stopped: #525252;
+}
+
+body {
+  background: var(--color-surface);
+  color: var(--color-ink);
+  font-family: ui-sans-serif, system-ui, sans-serif;
+}

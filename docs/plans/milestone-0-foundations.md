@@ -1,6 +1,6 @@
 # Milestone 0: Foundations, plan
 
-Status: **approved 2026-11-27; in progress**
+Status: **done 2026-11-27** (approved 2026-11-27; merge-reviewer PASS; merged to `main` with `--no-ff`)
 Date: 2026-11-27
 Deadline context: submit by end of Sun 2026-11-29; demo Wed 2026-12-02
 Source of truth: [`docs/build-spec.md`](../build-spec.md) §14 Milestone 0
@@ -45,10 +45,11 @@ Each decision becomes an ADR (§6 below) and a spec update (§7 below).
 | `tsconfig.json` (gen) | `strict: true`, plus `noUncheckedIndexedAccess: true`; `@/*` alias |
 | `next.config.ts` (gen) | Next config (no options needed yet) |
 | `eslint.config.mjs` (gen) | `eslint-config-next` flat config |
-| `postcss.config.mjs` (gen) | `@tailwindcss/postcss` |
-| `vitest.config.mts` | Node environment, `vite-tsconfig-paths`, `include: ["tests/**/*.test.ts"]`, `env.TZ = "Asia/Singapore"` |
+| `next.config.ts` Tailwind rule (gen) | Current `create-next-app` wires Tailwind through the `@tailwindcss/turbopack` loader; there is no `postcss.config.mjs` |
+| `vitest.config.mts` | Node environment, `@` alias set inline (no `vite-tsconfig-paths`: its `tsconfck` dependency is unmaintained), `include: ["tests/**/*.test.ts"]`, `env.TZ = "Asia/Singapore"` |
 | `.nvmrc` | `26`, the Active LTS |
 | `.gitignore` | Next defaults, plus `.env`, `.env.*` (except `.env.example`), `data/state/*` (except `.gitkeep`), `.claude/settings.local.json` |
+| `.gitattributes` | `* text=auto eol=lf`: LF line endings in the repo and on checkout, so shell/Docker files work and Windows `core.autocrlf` doesn't rewrite them (added after approval, 2026-11-27) |
 | `.env.example` | `HAWK_AI=mock`, `HAWK_DEMO=true`, `HAWK_LLM_MODEL=claude-sonnet-5-5`, `ANTHROPIC_API_KEY=` (empty), `TZ=Asia/Singapore`, each with a comment |
 | `Dockerfile` | Docker image (§5) |
 | `docker-compose.yml` | One `app` service (§5) |
@@ -79,8 +80,8 @@ Each decision becomes an ADR (§6 below) and a spec update (§7 below).
 | `dev` | `next dev` |
 | `build` | `next build` |
 | `start` | `next start` |
-| `lint` | `eslint .` |
-| `typecheck` | `tsc --noEmit` |
+| `lint` | `eslint` (ESLint 9 lints the project by default; same as `eslint .`) |
+| `typecheck` | `next typegen && tsc --noEmit` (route types such as `LayoutProps` must exist before `tsc` on a fresh clone) |
 | `test` | `vitest run --passWithNoTests` |
 | `test:watch` | `vitest` |
 | `reset` / `check` / `verify` | `tsx scripts/<name>.ts` |
@@ -111,8 +112,8 @@ Each decision becomes an ADR (§6 below) and a spec update (§7 below).
   - `next` 16.4, `react`/`react-dom` 19.3 (scaffold)
   - `zod` 4.6 (schemas from M1)
 - **Dev:**
-  - `typescript`, `@types/node`, `@types/react`, `@types/react-dom`, `eslint`, `eslint-config-next`, `tailwindcss` 4.3, `@tailwindcss/postcss` (scaffold)
-  - `vitest` 5.1 and `vite-tsconfig-paths` (tests)
+  - `typescript` 5.9, `@types/node` ^22 (matches `engines`), `@types/react`, `@types/react-dom`, `eslint` 9, `eslint-config-next`, `tailwindcss` 4.3, `@tailwindcss/turbopack` (scaffold)
+  - `vitest` 5.1 (tests); `vite-tsconfig-paths` was dropped for an inline alias
   - `tsx` 4.23 (CLI scripts)
 - **Later, not now:**
   - `@anthropic-ai/sdk` (M7)
@@ -153,16 +154,18 @@ Known limit: an agent with Bash could still change files through shell commands.
 |---|---|---|
 | `$schema` | `https://json.schemastore.org/claude-code-settings.json` | Editor validation |
 | `attribution` | `{ "commit": "", "pr": "" }` | No Claude credits in commits or PRs (your rule) |
-| `permissions.allow` | `npm run *`, `npm test *`, `npx vitest *`, `npx tsc *`, `npx eslint *`, `git status/diff/log/show/branch *`, `docker compose *` | Normal inner loop runs without prompts |
-| `permissions.ask` | `npm install *`, `npm i *`, `npm uninstall *`, `git commit *`, `git merge *`, `git push *` | No dependency without asking. You see every commit, merge and push |
-| `permissions.deny` | `Read(./.env)`, `Read(./.env.*)`, carve-out `!.env.example`; `git push --force *`; `rm -rf *` | Claude never reads the API key; no destructive commands |
+| `permissions.allow` | `npm run *`, `npm test *`, `npx vitest *`, `npx tsc *`, `npx eslint *`, `git status/diff/log/show *`, `docker compose *` (not `git branch *`, which includes `-D`) | Normal inner loop runs without prompts |
+| `permissions.ask` | `npm install *`, `npm i *`, `npm uninstall *`, `git commit *`, `git merge *`, `git push *`; `Remove-Item *` (PowerShell) | No dependency without asking. You see every commit, merge, push and delete |
+| `permissions.deny` | `Read(./.env)`, `Read(./.env.*)`, carve-out `!.env.example`; `git push --force *` / `-f *`; `rm -rf *` | Claude never reads the API key; no destructive commands |
+
+Every Bash command rule also has a `PowerShell(...)` copy: on Windows, Claude Code runs commands through its PowerShell tool, and the docs don't say whether Bash rules cover it.
 
 **Hooks.** Node scripts, no dependencies, so they work on Windows (Git Bash) and Mac/Linux. They block with exit code 2 and a plain-English reason.
 
 | Hook | Event and matcher | Blocks | Why |
 |---|---|---|---|
 | `guard-hard-rules.mjs` | `PreToolUse` on `Edit\|Write` | In `.ts`/`.tsx` files: `new Date()` with **no arguments** and `Date.now()` (`new Date("2026-…")` is allowed); `eval(` and `new Function(`. In `lib/reader*`: file-write or send calls (`writeFile`, `appendFile`, `createWriteStream`, `rm`, `unlink`, `rename`, exported `write*`/`send*`/`post*` functions). In any file: an `sk-ant-…` key or `NEXT_PUBLIC_*` around the API key | Enforces "pass `now`", "no eval", "reader has no write functions" and "key never in client or committed files" |
-| `guard-commit-msg.mjs` | `PreToolUse` on `Bash` with `if: "Bash(git commit *)"` | A first line not matching `type(scope)!: summary` (types: feat, fix, docs, style, refactor, perf, test, build, ci, chore, revert); any `Co-Authored-By:` or "Generated with Claude" line | Conventional Commits, no attribution |
+| `guard-commit-msg.mjs` | `PreToolUse` on `Bash\|PowerShell`; the script itself filters for `git commit` and reads `-m`/`-am`/`--message`, heredocs and PowerShell here-strings | A first line not matching `type(scope)!: summary` (types: feat, fix, docs, style, refactor, perf, test, build, ci, chore, revert); any `Co-Authored-By:` or "Generated with Claude" line | Conventional Commits, no attribution |
 | `guard-agent-scope.mjs` | `PreToolUse` on `Edit\|Write` inside the agent's frontmatter `hooks` | Edits outside an agent's allowed paths (table in §3) | Makes TDD roles a real limit, not just an instruction |
 
 Deliberately left out: run-tests-on-edit and end-of-turn test hooks (red tests are expected during TDD), session-start context (low value).
@@ -266,7 +269,7 @@ After each step I show what was created and wait for your go-ahead. Every commit
 |---|---|---|---|
 | 1 | Copy the spec to `docs/build-spec.md` (unchanged); commit it and this plan on `main`; create branch `chore/m0-foundations` | `git log` | `docs: add build spec and milestone 0 plan` |
 | 2 | Scaffold Next.js in a scratch folder (`create-next-app` refuses non-empty folders), then copy into the repo. TS, ESLint, Tailwind, App Router, no `src/`, no React Compiler, no Cache Components, `AGENTS.md` kept | `npm run build`, `npm run lint` | `chore: scaffold next.js app` |
-| 3 | Tooling: install `zod`, `vitest`, `vite-tsconfig-paths`, `tsx`; `tsconfig` strictness; `vitest.config.mts`; npm scripts and the three script stubs; `.nvmrc`; `engines`; folder skeleton (`.gitkeep`s); `.gitignore`; `.env.example` | `npm test` passes (no tests), `npm run typecheck`, `npm run reset` exits 0, `npm run verify` exits 1 | `chore: add test and script tooling` |
+| 3 | Tooling: install `zod`, `vitest`, `vite-tsconfig-paths`, `tsx`; `tsconfig` strictness; `vitest.config.mts`; npm scripts and the three script stubs; `.nvmrc`; `engines`; folder skeleton (`.gitkeep`s); `.gitignore`; `.gitattributes` (then renormalize); `.env.example` | `npm test` passes (no tests), `npm run typecheck`, `npm run reset` exits 0, `npm run verify` exits 1 | `chore: add test and script tooling` |
 | 4 | Placeholder page and placeholder `@theme` tokens | `npm run dev` shows the page | `feat(app): add placeholder dashboard page` |
 | 5 | Docker: `Dockerfile`, `docker-compose.yml`, `.dockerignore` | `docker compose up --build`, then fetch `http://localhost:3000` and confirm it shows "Demo mode: on"; `docker compose run --rm app npm test`; TZ inside the container is +08:00 | `build(docker): add image and compose setup` |
 | 6 | ADR template and ADRs 0001–0022 | Count is 22, all link to spec sections | `docs(adr): record foundation decisions` |
@@ -282,17 +285,17 @@ After each step I show what was created and wait for your go-ahead. Every commit
 ## 9. Acceptance criteria
 
 From spec §14 Milestone 0:
-- [ ] `docker compose up` serves the placeholder page on `http://localhost:3000` with **demo mode on**
-- [ ] `npm test` runs and the empty suite passes, on the host and with `docker compose run --rm app npm test`
-- [ ] Every §16 "Decide before building" item is resolved, recorded as an ADR (0006, 0012, 0014, 0018–0022), and reflected in the spec
+- [x] `docker compose up` serves the placeholder page on `http://localhost:3000` with **demo mode on**
+- [x] `npm test` runs and the empty suite passes, on the host and with `docker compose run --rm app npm test`
+- [x] Every §16 "Decide before building" item is resolved, recorded as an ADR (0006, 0012, 0014, 0018–0022), and reflected in the spec
 
 From this session's brief:
-- [ ] Spec §7 folder layout exists; `npm run lint`, `typecheck` and `build` pass
-- [ ] `.env.example` documents every variable; `.env` is git-ignored; no secret in any committed file
-- [ ] ADR template plus 22 ADRs
-- [ ] `CLAUDE.md` is short, contains all hard rules (AI reads / code decides; no `new Date()` in logic; reader has no write functions; message text is data; rule-ID test names; no dependency without asking; ADR + spec update per decision; TDD; commit format with no attribution), and points to the docs
-- [ ] `.claude/settings.json`, 3 hooks (shown blocking with sample input), 6 agents, 2 skills
-- [ ] All commits are Conventional Commits with no attribution; `main` pushed to `origin`
+- [x] Spec §7 folder layout exists; `npm run lint`, `typecheck` and `build` pass
+- [x] `.env.example` documents every variable; `.env` is git-ignored; no secret in any committed file
+- [x] ADR template plus 22 ADRs
+- [x] `CLAUDE.md` is short, contains all hard rules (AI reads / code decides; no `new Date()` in logic; reader has no write functions; message text is data; rule-ID test names; no dependency without asking; ADR + spec update per decision; TDD; commit format with no attribution), and points to the docs
+- [x] `.claude/settings.json`, 3 hooks (shown blocking with sample input), 6 agents, 2 skills. Not yet seen live: `guard-agent-scope` firing inside an agent (test-writer refused to attempt an out-of-scope write); recheck when test-writer first runs in M1
+- [x] All commits are Conventional Commits with no attribution; `main` pushed to `origin` (step 12)
 
 ---
 

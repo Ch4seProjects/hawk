@@ -1,0 +1,7 @@
+# Store and check out text files with LF so shell, Docker and hook scripts work on every OS.
+* text=auto eol=lf
+
+# Binary files
+*.ico binary
+*.png binary
+*.pdf binary
