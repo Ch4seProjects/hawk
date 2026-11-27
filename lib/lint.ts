@@ -1,4 +1,4 @@
-import { IsoDate, type Person } from "@/lib/schemas";
+import { AlertTypeSchema, IsoDate, type Person } from "@/lib/schemas";
 import { sgtDate } from "@/lib/sgt";
 
 /**
@@ -163,8 +163,244 @@ const checkGoal: RuleCheck = (block, valid) => {
   return reasons;
 };
 
-/** R2–R8 in rule order; R5–R8 are added in batch D (plan milestone 2). */
-const RULE_CHECKS: readonly RuleCheck[] = [checkExpiry, checkSources, checkGoal];
+/** A list of names for a message: `"a", "b"`. */
+const showAll = (values: readonly unknown[]): string => values.map(show).join(", ");
+
+/** `values` of an item whose shape R6 and R7 can read; `undefined` when R5 reports the shape. */
+const valuesOf = (item: unknown): Obj | undefined =>
+  isObject(item) && isObject(item.values) ? item.values : undefined;
+
+const MIN_VALUES = 2;
+const PROOF_RULE_KEYS: readonly string[] = ["requires", "author_in"];
+/** Proof signals a value may require (ADR 0018). */
+const PROOF_SIGNALS: readonly string[] = ["url", "login"];
+
+/** What is wrong with one proof rule (ADR 0019, 0027); empty when it is valid. `{}` is valid. */
+function proofRuleProblems(rule: unknown): string[] {
+  if (!isObject(rule)) return ["is not an object"];
+  const problems: string[] = [];
+  const unknownKeys = Object.keys(rule).filter((key) => !PROOF_RULE_KEYS.includes(key));
+  if (unknownKeys.length > 0) {
+    problems.push(`has unknown key ${showAll(unknownKeys)}; only "requires" and "author_in" are allowed`);
+  }
+  if (Object.hasOwn(rule, "requires")) {
+    const requires = rule.requires;
+    if (!Array.isArray(requires)) {
+      problems.push("has `requires` that is not a list");
+    } else {
+      const bad = requires.filter((entry: unknown) => !isString(entry) || !PROOF_SIGNALS.includes(entry));
+      if (bad.length > 0) problems.push(`requires ${showAll(bad)}; only "url" and "login" are allowed`);
+    }
+  }
+  if (Object.hasOwn(rule, "author_in") && !(Array.isArray(rule.author_in) && rule.author_in.length > 0)) {
+    problems.push("has `author_in` that is not a non-empty list of people");
+  }
+  return problems;
+}
+
+/** R5 for one item: its shape, at least two values, and each value's proof rule. */
+function itemReasons(name: string, item: unknown): LintReason[] {
+  const field = `items.${name}`;
+  if (!isObject(item)) {
+    return [{ rule: "R5", field, message: `Item ${show(name)} is not an object with a \`label\` and \`values\`.` }];
+  }
+  const reasons: LintReason[] = [];
+  if (!isNonEmptyString(item.label)) {
+    reasons.push({ rule: "R5", field: `${field}.label`, message: `Item ${show(name)} needs a non-empty \`label\`.` });
+  }
+  const values = item.values;
+  if (!isObject(values)) {
+    reasons.push({
+      rule: "R5",
+      field: `${field}.values`,
+      message: `Item ${show(name)} has \`values\` missing or not an object of value names.`,
+    });
+    return reasons;
+  }
+  const valueNames = Object.keys(values);
+  if (valueNames.length < MIN_VALUES) {
+    reasons.push({
+      rule: "R5",
+      field: `${field}.values`,
+      message: `Item ${show(name)} has ${valueNames.length} value(s) (${showAll(valueNames)}); define at least ${MIN_VALUES}.`,
+    });
+  }
+  for (const value of valueNames) {
+    const problems = proofRuleProblems(values[value]);
+    if (problems.length === 0) continue;
+    reasons.push({
+      rule: "R5",
+      field: `${field}.values.${value}`,
+      message: `The proof rule for ${show(name)} value ${show(value)} ${problems.join("; ")}.`,
+    });
+  }
+  return reasons;
+}
+
+/** R5: at least one item; each item well formed with ≥ 2 values and valid proof rules. */
+const checkItems: RuleCheck = (block, valid) => {
+  const items = block.items;
+  if (!valid.has("items") || !isObject(items)) return [];
+  const names = Object.keys(items);
+  if (names.length === 0) {
+    return [{ rule: "R5", field: "items", message: "`items` is empty; define at least one item to watch." }];
+  }
+  return names.flatMap((name) => itemReasons(name, items[name]));
+};
+
+/**
+ * R6: each `done_when.all` entry names a defined item and one of its values. Skipped when
+ * `items` failed R1 or is empty, and for entries whose item has a broken shape (R5 reports it).
+ */
+const checkDoneWhen: RuleCheck = (block, valid) => {
+  const items = block.items;
+  const doneWhen = block.done_when;
+  if (!valid.has("items") || !valid.has("done_when") || !isObject(items) || !isObject(doneWhen)) return [];
+  if (Object.keys(items).length === 0 || !Array.isArray(doneWhen.all)) return [];
+  const reasons: LintReason[] = [];
+  doneWhen.all.forEach((entry: unknown, index) => {
+    if (!isObject(entry) || !isString(entry.item) || !isString(entry.is)) return;
+    const field = `done_when.all.${index}`;
+    if (!Object.hasOwn(items, entry.item)) {
+      reasons.push({
+        rule: "R6",
+        field: `${field}.item`,
+        message: `The done rule names item ${show(entry.item)}, which is not defined in \`items\`.`,
+      });
+      return;
+    }
+    const values = valuesOf(items[entry.item]);
+    if (values === undefined || Object.hasOwn(values, entry.is)) return;
+    reasons.push({
+      rule: "R6",
+      field: `${field}.is`,
+      message: `The done rule needs ${show(entry.item)} to be ${show(entry.is)}, which is not one of its values (${showAll(Object.keys(values))}).`,
+    });
+  });
+  return reasons;
+};
+
+/** R7: every `people_who_count` and `author_in` entry is a person ID from `ctx.people`. */
+const checkPeople: RuleCheck = (block, valid, ctx) => {
+  const known = new Set(ctx.people.map((person) => person.id));
+  const isKnown = (id: unknown): boolean => isString(id) && known.has(id);
+  const reasons: LintReason[] = [];
+  const counted = block.people_who_count;
+  if (valid.has("people_who_count") && Array.isArray(counted)) {
+    counted.forEach((id: unknown, index) => {
+      if (isKnown(id)) return;
+      reasons.push({
+        rule: "R7",
+        field: `people_who_count.${index}`,
+        message: `${show(id)} in \`people_who_count\` is not a known person ID.`,
+      });
+    });
+  }
+  const items = block.items;
+  if (!valid.has("items") || !isObject(items)) return reasons;
+  for (const [name, item] of Object.entries(items)) {
+    const values = valuesOf(item);
+    if (values === undefined) continue;
+    for (const [value, rule] of Object.entries(values)) {
+      if (!isObject(rule) || !Array.isArray(rule.author_in)) continue;
+      rule.author_in.forEach((id: unknown, index) => {
+        if (isKnown(id)) return;
+        reasons.push({
+          rule: "R7",
+          field: `items.${name}.values.${value}.author_in.${index}`,
+          message: `${show(id)} in the proof rule for ${show(name)} value ${show(value)} is not a known person ID.`,
+        });
+      });
+    }
+  }
+  return reasons;
+};
+
+const ALERT_EVENTS: readonly string[] = AlertTypeSchema.options;
+
+/** R8: `alert_on` is non-empty and uses only the five events (R36). Duplicates are not checked. */
+const checkAlertOn: RuleCheck = (block, valid) => {
+  const alertOn = block.alert_on;
+  if (!valid.has("alert_on") || !Array.isArray(alertOn)) return [];
+  if (alertOn.length === 0) {
+    return [{ rule: "R8", field: "alert_on", message: `\`alert_on\` is empty; pick at least one of ${showAll(ALERT_EVENTS)}.` }];
+  }
+  const reasons: LintReason[] = [];
+  alertOn.forEach((event: unknown, index) => {
+    if (isString(event) && ALERT_EVENTS.includes(event)) return;
+    reasons.push({
+      rule: "R8",
+      field: `alert_on.${index}`,
+      message: `Alert ${show(event)} is not a known event; use one of ${showAll(ALERT_EVENTS)}.`,
+    });
+  });
+  return reasons;
+};
+
+const CHECK_TIMES_KEYS: readonly string[] = ["days", "times"];
+const isIsoDay = (value: unknown): boolean =>
+  typeof value === "number" && Number.isInteger(value) && value >= 1 && value <= 7;
+const CLOCK_TIME = /^([01]\d|2[0-3]):[0-5]\d$/;
+const isClockTime = (value: unknown): boolean => isString(value) && CLOCK_TIME.test(value);
+
+/** R8 for `check_times.days` or `.times`: a non-empty list with no duplicates, each entry valid. */
+function slotListReasons(
+  checkTimes: Obj,
+  key: "days" | "times",
+  ok: (value: unknown) => boolean,
+  entryProblem: string,
+): LintReason[] {
+  const field = `check_times.${key}`;
+  const list = checkTimes[key];
+  if (!Array.isArray(list)) {
+    return [{ rule: "R8", field, message: `\`${field}\` is missing or not a list.` }];
+  }
+  if (list.length === 0) {
+    return [{ rule: "R8", field, message: `\`${field}\` is empty; add at least one.` }];
+  }
+  const reasons: LintReason[] = [];
+  const repeated = [...new Set(list.filter((entry: unknown, index) => list.indexOf(entry) !== index))];
+  if (repeated.length > 0) {
+    reasons.push({ rule: "R8", field, message: `\`${field}\` lists ${showAll(repeated)} more than once.` });
+  }
+  list.forEach((entry: unknown, index) => {
+    if (ok(entry)) return;
+    reasons.push({ rule: "R8", field: `${field}.${index}`, message: `${show(entry)} ${entryProblem}.` });
+  });
+  return reasons;
+}
+
+/** R8: `check_times` has only `days` (ISO 1–7) and `times` (`HH:MM`), each valid (ADR 0027). */
+const checkCheckTimes: RuleCheck = (block, valid) => {
+  const checkTimes = block.check_times;
+  if (!valid.has("check_times") || !isObject(checkTimes)) return [];
+  const reasons: LintReason[] = [];
+  const unknownKeys = Object.keys(checkTimes).filter((key) => !CHECK_TIMES_KEYS.includes(key));
+  if (unknownKeys.length > 0) {
+    reasons.push({
+      rule: "R8",
+      field: "check_times",
+      message: `\`check_times\` has unknown key ${showAll(unknownKeys)}; only "days" and "times" are allowed.`,
+    });
+  }
+  reasons.push(
+    ...slotListReasons(checkTimes, "days", isIsoDay, "is not a day number from 1 (Monday) to 7 (Sunday)"),
+    ...slotListReasons(checkTimes, "times", isClockTime, "is not a time in HH:MM form from 00:00 to 23:59"),
+  );
+  return reasons;
+};
+
+/** R2–R8 in rule order; each emits in block order, so the stable sort keeps it (R9). */
+const RULE_CHECKS: readonly RuleCheck[] = [
+  checkExpiry,
+  checkSources,
+  checkGoal,
+  checkItems,
+  checkDoneWhen,
+  checkPeople,
+  checkAlertOn,
+  checkCheckTimes,
+];
 
 /** R9 order: by rule number, then by the top-level field's block position; ties keep their order. */
 function sortReasons(reasons: LintReason[]): LintReason[] {
