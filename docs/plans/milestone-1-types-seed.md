@@ -121,31 +121,31 @@ Batches A and B land first, on the branch, before any code. C–F each include t
 ## 5. Acceptance criteria
 
 From spec §14:
-- [ ] Seed validates against schemas. Proven by: `npm test`, where the `seed:` tests pass for people, threads, messages and H-001, and H-002 is shown to fail `BlockSchema` for exactly the missing `expires_on`
-- [ ] `--passWithNoTests` removed. Proven by: `package.json` `test` script is `vitest run`; `npm test` exits 0 with the M1 tests
+- [x] Seed validates against schemas. Proven by: `npm test`, where the `seed:` tests pass for people, threads, messages and H-001, and H-002 is shown to fail `BlockSchema` for exactly the missing `expires_on`. **Evidence:** `tests/seed.test.ts`, `tests/seed.blocks.test.ts` green (H-002 issue paths `[["expires_on"]]`)
+- [x] `--passWithNoTests` removed. Proven by: `package.json` `test` script is `vitest run`; `npm test` exits 0 with the M1 tests. **Evidence:** `"test": "vitest run"`; 7 files, 312 tests passed
 
 This milestone:
-- [ ] Seed messages match spec §12 word for word. Proven by: the `seed:` messages test compares every id, thread, author, time and text
-- [ ] Answer key covers the week. Proven by: the `answer-key:` tests (17 slots, M04 never read, ends stopped with `done`)
-- [ ] `npm run reset` restores state. Proven by: the `reset:` tests, plus `npm run reset`, after which `data/state/` holds `clock.json` (Mon 16 08:00 +08:00), `blocks/H-001.v1.json`, `blocks/H-002.v1.json`
-- [ ] The agent-scope hook fires inside an agent (M0 carry-over). Proven by: a test-writer attempt to edit outside `tests/` is blocked with the `guard-agent-scope` message
+- [x] Seed messages match spec §12 word for word. Proven by: the `seed:` messages test compares every id, thread, author, time and text. **Evidence:** 11 per-message `seed:` cases green
+- [x] Answer key covers the week. Proven by: the `answer-key:` tests (17 slots, M04 never read, ends stopped with `done`). **Evidence:** `tests/answer-key.test.ts` green (32 tests)
+- [x] `npm run reset` restores state. Proven by: the `reset:` tests, plus `npm run reset`, after which `data/state/` holds `clock.json` (Mon 16 08:00 +08:00), `blocks/H-001.v1.json`, `blocks/H-002.v1.json`. **Evidence:** 21 `reset:` tests green; host run listed exactly `.gitkeep`, `blocks/H-001.v1.json`, `blocks/H-002.v1.json`, `clock.json` (`2026-11-16T08:00:00+08:00`), empty `history/`
+- [x] The agent-scope hook fires inside an agent (M0 carry-over). Proven by: a test-writer attempt to edit outside `tests/` is blocked with the `guard-agent-scope` message. **Evidence:** test-writer's Write to `lib/scope-probe.ts` was blocked: "Blocked by guard-agent-scope: test-writer may only edit: tests/, fixtures/. "lib/scope-probe.ts" is out of scope. (TDD roles, ADR 0016)"; no file created
 
 Always:
-- [ ] `npm test`, `npm run typecheck`, `npm run lint` green
-- [ ] Every rule in scope has a test titled with its ID, committed before or with its code. Proven by: `git log` order, test titles
-- [ ] Decisions recorded as ADRs with spec updates
+- [x] `npm test`, `npm run typecheck`, `npm run lint` green
+- [x] Every rule in scope has a test titled with its ID, committed before or with its code. Proven by: `git log` order, test titles. **Evidence:** R34/R14 in `tests/schemas.history.test.ts`, R12 in `tests/seed.blocks.test.ts`; each batch commit contains its tests and code together
+- [x] Decisions recorded as ADRs with spec updates. **Evidence:** ADRs 0023–0025 new; 0010, 0015, 0016, 0017 amended; spec §6, §7, §12, §14, §16 updated
 - [ ] merge-reviewer: PASS
 
 ## 6. Verification (at close, before merge-reviewer)
 
 | Check | Command or action | Result |
 |---|---|---|
-| Unit tests | `npm test` | … |
-| Types | `npm run typecheck` | … |
-| Lint | `npm run lint` | … |
-| Reset on host | `npm run reset`, then list `data/state/` | … |
-| Container (`package.json`, `scripts/`, `lib/` changed) | `docker compose up` serves :3000 (reset runs at start); `docker compose run --rm app npm test` | … |
-| Each acceptance criterion | its "proven by" check from §5 | ticked with evidence |
+| Unit tests | `npm test` | Pass: 7 files, 312 tests |
+| Types | `npm run typecheck` | Pass (exit 0) |
+| Lint | `npm run lint` | Pass (exit 0) |
+| Reset on host | `npm run reset`, then list `data/state/` | Pass: `.gitkeep`, 2 blocks, `clock.json` at Mon 16 08:00 +08:00, empty `history/` |
+| Container (`package.json`, `scripts/`, `lib/` changed) | `docker compose up` serves :3000 (reset runs at start); `docker compose run --rm app npm test` | Pass: logs show the reset line and "Ready"; page shows Demo mode on, AI reader mock; container `npm test` 7 files, 312 tests |
+| Each acceptance criterion | its "proven by" check from §5 | All ticked with evidence except merge-reviewer (next) |
 
 ## 7. Open items
 
