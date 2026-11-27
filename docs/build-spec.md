@@ -149,7 +149,7 @@ A block that isn't approved never runs.
 | Decision | Choice | Why | ADR |
 |---|---|---|---|
 | Framework | Next.js 16 (App Router) + React 19 + TypeScript strict (`noUncheckedIndexedAccess` on) + Tailwind 4 | Full-stack in one repo: API routes for the worker/dev actions, React for the dashboard | [0002](adr/0002-nextjs-typescript-tailwind.md) |
-| Validation | zod 4 schemas, shared by code and tests; types come from `z.infer` | One definition for data shape | [0003](adr/0003-zod-shared-schemas.md) |
+| Validation | zod 4 schemas, shared by code and tests; types come from `z.infer` | One definition for data shape | [0003](adr/0003-zod-shared-schemas.md), [0023](adr/0023-strict-block-schema-lint-reads-raw.md) |
 | Tests | Vitest (node environment), written **test-first (TDD)**; every test title starts with its rule ID | Pure functions for rules, clock, lint; proves each rule is enforced | [0004](adr/0004-vitest.md), [0016](adr/0016-test-driven-development.md) |
 | Storage | JSON files in `data/` | Readable in the demo, zero setup | [0005](adr/0005-json-file-storage.md) |
 | LLM | **Anthropic Claude Sonnet 5.5** (`claude-sonnet-5-5`, set by `HAWK_LLM_MODEL`) via `@anthropic-ai/sdk` (added in M7): `messages.parse` with a zod output format, no tools, 20 s timeout, 2 retries | Required "AI step"; cost is cents | [0006](adr/0006-llm-anthropic-claude-sonnet.md) |
@@ -187,22 +187,26 @@ All variables are documented in `.env.example`. `.env` is git-ignored and passed
 |---|---|---|---|---|
 | `u_maya` | Maya Tan | manager | yes | yes |
 | `u_leo` | Leo Cruz | coordinator | no | yes |
-| `u_raj` | Raj Patel | dev lead | yes | no |
+| `u_raj` | Raj Patel | dev_lead | yes | no |
 | `u_kim` | Kim Lee | developer | yes | no |
 
 ### Threads (`data/seed/threads.json`)
 
-| id | name | Reader access |
+| id | name | `access` |
 |---|---|---|
-| `T-101` | #mobile-releases | allowed |
-| `T-102` | #mobile-qa | allowed |
-| `T-103` | #leads-private | **not allowed** (reader throws `SourceBlockedError`) |
+| `T-101` | #mobile-releases | `allowed` |
+| `T-102` | #mobile-qa | `allowed` |
+| `T-103` | #leads-private | **`forbidden`** (reader throws `SourceBlockedError`) |
+
+Each thread stores `access: "allowed" | "forbidden"`; the reader throws `SourceBlockedError` for `forbidden`, simulating an API 403 ([ADR 0024](adr/0024-thread-access-in-seed.md)).
 
 ### Message (`data/seed/messages.json`)
 
 ```ts
 { id: string; thread_id: string; author_id: string; timestamp: string /* ISO+08:00 */; text: string }
 ```
+
+Every stored timestamp (messages, block, history, clock) ends in `+08:00`; the shared `SgtTimestamp` schema rejects anything else. Dates such as `expires_on` are `YYYY-MM-DD` ([ADR 0010](adr/0010-timezone-asia-singapore.md)).
 
 ### Block (`data/state/blocks/H-001.v1.json`)
 
@@ -277,10 +281,10 @@ Status `draft`; never goes live. Used for demo moment 1 and the R9 test ([ADR 00
 {
   block_id: "H-001";
   last_seen: Record<ThreadId, MessageId | null>;
-  items: Record<ItemName, { value: Value | "not_recorded"; since: string; proof?: ProofRef }>;
+  items: Record<ItemName, { value: Value | "not_recorded"; since: string | null; proof?: ProofRef }>;
   observations: Array<{
     message_id; thread_id; author_id; timestamp; block_version;
-    item; ai_value; stored_value; quote; link;
+    item; ai_value; stored_value: Value | null; quote; link;
     verdict: "accepted" | "duplicate" | "downgraded_to_claimed" | "rejected" | "unclear";
     reason?: string;
   }>;
@@ -288,7 +292,13 @@ Status `draft`; never goes live. Used for demo moment 1 and the R9 test ([ADR 00
   missed_checks: Array<{ slot: string; detected_at: string }>;
   alerts: Array<{ at: string; type: AlertType; item?: string; text: string; observation_ref?: string }>;
 }
+
+type ProofRef = { message_id; thread_id; author_id; timestamp; quote; link };
 ```
+
+- **`since`** is `null` while an item is `not_recorded`: Hawk has not seen a value yet, so it records no date rather than inventing one (R34). Once a value is stored, `since` is an `+08:00` timestamp.
+- **`stored_value`** is `null` when nothing is stored, e.g. a `rejected` reading such as M07's `confirmed` from Kim (R27).
+- **`ProofRef`** points at the message that proved the current value (e.g. M08 in T-102 by `u_raj` for Android `access_ready`), with its quote and link.
 
 ### Clock (`data/state/clock.json`)
 
@@ -310,6 +320,7 @@ data/state/               clock.json, blocks/, history/                        (
 prompts/                  reader.v1.md
 fixtures/                 mock AI readings: readings.json, adversarial.json
 lib/                      clock, schedule, lint, reader, ai/, checks, worker, history, dashboard view-model
+lib/schemas/              zod schemas: common, chat, block, history, clock, answer-key; index.ts re-exports (import from @/lib/schemas)
 app/                      dashboard page, history page, thread viewer, api/dev/*
 scripts/                  reset, check, verify (CLI entry points, run with tsx)
 tests/                    <module>.test.ts; every test title starts with its rule ID, e.g. it("R22: …")
@@ -318,7 +329,7 @@ docs/adr/                 template.md, 0001-…md (architecture decision records
 docs/plans/               milestone-N-<slug>.md (one plan per milestone)
 ```
 
-Layout confirmed in Milestone 0: [ADR 0015](adr/0015-folder-layout-and-tooling.md). No `src/` directory.
+Layout confirmed in Milestone 0: [ADR 0015](adr/0015-folder-layout-and-tooling.md) (amended in Milestone 1 for `lib/schemas/`). No `src/` directory.
 
 ---
 
@@ -560,6 +571,8 @@ Week of **Mon 16 – Mon 23 Nov 2026** (fictional; all names, links and logins a
 
 Stored as machine-readable `docs/answer-key.json` and checked by `npm run verify`.
 
+The JSON is organised **per check slot**, not per message ([ADR 0025](adr/0025-answer-key-per-check-slot.md)): `block_id`, `start`, `start_events` (Maya's v1 approval at Mon 16 08:00, before the first slot), and 17 `slots` following "Check schedule and events" below. Each slot has `at`, `run` (false for the skipped Thu 13:00), `block_version`, `messages_read`, `observations` (per message: `message_id`, `item`, `verdict`, `stored_value`), `no_reading_messages`, `items_after`, `alerts` (type and item), `blocked_sources`, `missed_checks_new`, `stuck`, `status_after` and `events_after`. On the skipped Thu 13:00 slot no check runs, so `block_version` and `stuck` are both `null`. M07's entry is `rejected` (`confirm_requires_manager`) with `or_no_readings: true`, so either outcome above passes. Check `status` is left out until M4/M5. Provisional until M3: the Thu 13:00 miss is recorded at the Thu 17:00 run, and `stuck` is true at Thu 09:00, Thu 17:00 and Fri 09:00.
+
 ### Check schedule and events
 
 | Slot | Block version | Reads | Event |
@@ -647,7 +660,7 @@ Then Q&A.
 
 Build the code checks against the mock first, so the rules are correct before the real LLM is added.
 
-Every milestone follows the same workflow: a plan in `docs/plans/` (from the `plan-framework` skill), TDD per rule ([ADR 0016](adr/0016-test-driven-development.md)), a branch per milestone, and a `merge-reviewer` PASS before the `--no-ff` merge to `main` ([ADR 0017](adr/0017-git-workflow-and-commits.md)).
+Every milestone follows the same workflow: a plan in `docs/plans/` (from the `plan-framework` skill), TDD per rule ([ADR 0016](adr/0016-test-driven-development.md)), a branch per milestone, one commit per related batch of steps as grouped in the plan, one check-in with the user per milestone (plan approval, then the finished branch; sooner only if blocked; ADR 0016), and a `merge-reviewer` PASS before the `--no-ff` merge to `main` ([ADR 0017](adr/0017-git-workflow-and-commits.md)).
 
 ### Commands
 
@@ -696,8 +709,12 @@ All resolved on 2026-11-27 (Milestone 0).
 
 ### Open for later (not blocking Milestone 0)
 
-- **R35 "stuck" definition (M3).** The schedule expects "no change for 2 days" at Thu 09:00, but the last change was Tue around 11:30–13:00, under 48 hours earlier. That only works if days are counted by date, as weekdays, not as elapsed time. Define it precisely in the M3 plan.
+- **R35 "stuck" definition (M3).** The schedule expects "no change for 2 days" at Thu 09:00, but the last change was Tue around 11:30–13:00, under 48 hours earlier. That only works if days are counted by date, as weekdays, not as elapsed time. Define it precisely in the M3 plan. The answer key's `stuck` flags (Thu 09:00, Thu 17:00, Fri 09:00) are provisional until then ([ADR 0025](adr/0025-answer-key-per-check-slot.md)).
 - **Draft blocks on the dashboard (M8).** Whether and where `H-002` (status `draft`, fails lint) appears.
+- **Check status when a source is blocked (M4/M5).** §7 has `status: "ok" | "partial"` plus `blocked_sources`; R21 makes AI failure `partial`, but nothing says whether a blocked source does. The answer key leaves check `status` out until decided ([ADR 0025](adr/0025-answer-key-per-check-slot.md)).
+- **Block v2 seed file for verify (M6).** The Wed edit (drop T-103, add a lookalike to `not_counted`) as a seed file. The answer key records the edit and approval as events for now ([ADR 0025](adr/0025-answer-key-per-check-slot.md)).
+- **`Observation.ai_value` for invalid AI output (M5).** R20 stores it as `unclear` with `invalid_ai_output`, so there may be no AI value; the schema currently requires a non-empty string.
+- **`ItemState.since` once a value is stored (M5).** Slot time or message timestamp; M1 test fixtures use slot times.
 
 ### Candidate "one question for the manager"
 - Where will managers submit requests: in Hawk, in Slack, or through the coordinator?

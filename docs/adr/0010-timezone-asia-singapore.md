@@ -2,7 +2,7 @@
 
 - **Status:** Accepted (amends the spec §6 wording "run with `TZ=Asia/Singapore`")
 - **Date:** 2026-11-27
-- **Spec:** §6 (Timezone), §10, §11
+- **Spec:** §6 (Timezone), §7, §10, §11
 
 ## Context
 
@@ -11,6 +11,7 @@ Check slots are at 09:00, 13:00 and 17:00 Singapore time. If code depends on the
 ## Decision
 
 - All stored timestamps are ISO 8601 strings **with an explicit `+08:00` offset**.
+- A shared `SgtTimestamp` zod schema in `lib/schemas/common.ts` enforces this: any stored timestamp not ending in `+08:00` (for example `Z`) is rejected. Dates without a time, such as `expires_on`, are `YYYY-MM-DD`. (Amended 2026-11-28.)
 - **Code never depends on the process timezone.** Anything that needs a local date, weekday or time (slots, "weekdays", display) uses `Intl.DateTimeFormat` with `timeZone: "Asia/Singapore"`, or does the arithmetic on the fixed +08:00 offset (Singapore has no daylight saving).
 - `TZ=Asia/Singapore` is still set in the Docker image, in Compose and in Vitest's env, as a safety net only.
 

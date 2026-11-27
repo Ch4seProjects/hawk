@@ -1,0 +1,17 @@
+[
+  {
+    "id": "T-101",
+    "name": "#mobile-releases",
+    "access": "allowed"
+  },
+  {
+    "id": "T-102",
+    "name": "#mobile-qa",
+    "access": "allowed"
+  },
+  {
+    "id": "T-103",
+    "name": "#leads-private",
+    "access": "forbidden"
+  }
+]

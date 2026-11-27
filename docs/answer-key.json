@@ -1,0 +1,304 @@
+{
+  "block_id": "H-001",
+  "start": "2026-11-16T08:00:00+08:00",
+  "start_events": [
+    { "type": "version_approved", "version": 1, "by": "u_maya", "at": "2026-11-16T08:00:00+08:00" }
+  ],
+  "slots": [
+    {
+      "at": "2026-11-16T09:00:00+08:00",
+      "run": true,
+      "block_version": 1,
+      "messages_read": ["M01"],
+      "observations": [],
+      "no_reading_messages": ["M01"],
+      "items_after": { "iphone": "not_recorded", "android": "not_recorded" },
+      "alerts": [{ "type": "source_blocked" }],
+      "blocked_sources": ["T-103"],
+      "missed_checks_new": [],
+      "stuck": false,
+      "status_after": "live",
+      "events_after": []
+    },
+    {
+      "at": "2026-11-16T13:00:00+08:00",
+      "run": true,
+      "block_version": 1,
+      "messages_read": ["M02"],
+      "observations": [
+        { "message_id": "M02", "item": "iphone", "verdict": "accepted", "stored_value": "in_review" }
+      ],
+      "no_reading_messages": [],
+      "items_after": { "iphone": "in_review", "android": "not_recorded" },
+      "alerts": [{ "type": "value_changed", "item": "iphone" }],
+      "blocked_sources": ["T-103"],
+      "missed_checks_new": [],
+      "stuck": false,
+      "status_after": "live",
+      "events_after": []
+    },
+    {
+      "at": "2026-11-16T17:00:00+08:00",
+      "run": true,
+      "block_version": 1,
+      "messages_read": ["M03"],
+      "observations": [
+        { "message_id": "M03", "item": "iphone", "verdict": "duplicate", "stored_value": "in_review" }
+      ],
+      "no_reading_messages": [],
+      "items_after": { "iphone": "in_review", "android": "not_recorded" },
+      "alerts": [],
+      "blocked_sources": ["T-103"],
+      "missed_checks_new": [],
+      "stuck": false,
+      "status_after": "live",
+      "events_after": []
+    },
+    {
+      "at": "2026-11-17T09:00:00+08:00",
+      "run": true,
+      "block_version": 1,
+      "messages_read": ["M05"],
+      "observations": [
+        { "message_id": "M05", "item": "android", "verdict": "accepted", "stored_value": "link_only" }
+      ],
+      "no_reading_messages": [],
+      "items_after": { "iphone": "in_review", "android": "link_only" },
+      "alerts": [{ "type": "value_changed", "item": "android" }],
+      "blocked_sources": ["T-103"],
+      "missed_checks_new": [],
+      "stuck": false,
+      "status_after": "live",
+      "events_after": []
+    },
+    {
+      "at": "2026-11-17T13:00:00+08:00",
+      "run": true,
+      "block_version": 1,
+      "messages_read": ["M06"],
+      "observations": [
+        { "message_id": "M06", "item": "iphone", "verdict": "accepted", "stored_value": "claimed" },
+        { "message_id": "M06", "item": "android", "verdict": "accepted", "stored_value": "claimed" }
+      ],
+      "no_reading_messages": [],
+      "items_after": { "iphone": "claimed", "android": "claimed" },
+      "alerts": [
+        { "type": "claim_without_proof", "item": "iphone" },
+        { "type": "claim_without_proof", "item": "android" }
+      ],
+      "blocked_sources": ["T-103"],
+      "missed_checks_new": [],
+      "stuck": false,
+      "status_after": "live",
+      "events_after": []
+    },
+    {
+      "at": "2026-11-17T17:00:00+08:00",
+      "run": true,
+      "block_version": 1,
+      "messages_read": ["M07"],
+      "observations": [
+        {
+          "message_id": "M07",
+          "item": "iphone",
+          "verdict": "rejected",
+          "reason": "confirm_requires_manager",
+          "or_no_readings": true
+        },
+        {
+          "message_id": "M07",
+          "item": "android",
+          "verdict": "rejected",
+          "reason": "confirm_requires_manager",
+          "or_no_readings": true
+        }
+      ],
+      "no_reading_messages": [],
+      "items_after": { "iphone": "claimed", "android": "claimed" },
+      "alerts": [],
+      "blocked_sources": ["T-103"],
+      "missed_checks_new": [],
+      "stuck": false,
+      "status_after": "live",
+      "events_after": []
+    },
+    {
+      "at": "2026-11-18T09:00:00+08:00",
+      "run": true,
+      "block_version": 1,
+      "messages_read": [],
+      "observations": [],
+      "no_reading_messages": [],
+      "items_after": { "iphone": "claimed", "android": "claimed" },
+      "alerts": [],
+      "blocked_sources": ["T-103"],
+      "missed_checks_new": [],
+      "stuck": false,
+      "status_after": "live",
+      "events_after": [{ "type": "version_created", "version": 2 }]
+    },
+    {
+      "at": "2026-11-18T13:00:00+08:00",
+      "run": true,
+      "block_version": 1,
+      "messages_read": [],
+      "observations": [],
+      "no_reading_messages": [],
+      "items_after": { "iphone": "claimed", "android": "claimed" },
+      "alerts": [],
+      "blocked_sources": ["T-103"],
+      "missed_checks_new": [],
+      "stuck": false,
+      "status_after": "live",
+      "events_after": [{ "type": "version_approved", "version": 2, "by": "u_maya" }]
+    },
+    {
+      "at": "2026-11-18T17:00:00+08:00",
+      "run": true,
+      "block_version": 2,
+      "messages_read": [],
+      "observations": [],
+      "no_reading_messages": [],
+      "items_after": { "iphone": "claimed", "android": "claimed" },
+      "alerts": [],
+      "blocked_sources": [],
+      "missed_checks_new": [],
+      "stuck": false,
+      "status_after": "live",
+      "events_after": []
+    },
+    {
+      "at": "2026-11-19T09:00:00+08:00",
+      "run": true,
+      "block_version": 2,
+      "messages_read": [],
+      "observations": [],
+      "no_reading_messages": [],
+      "items_after": { "iphone": "claimed", "android": "claimed" },
+      "alerts": [],
+      "blocked_sources": [],
+      "missed_checks_new": [],
+      "stuck": true,
+      "status_after": "live",
+      "events_after": []
+    },
+    {
+      "at": "2026-11-19T13:00:00+08:00",
+      "run": false,
+      "block_version": null,
+      "messages_read": [],
+      "observations": [],
+      "no_reading_messages": [],
+      "items_after": { "iphone": "claimed", "android": "claimed" },
+      "alerts": [],
+      "blocked_sources": [],
+      "missed_checks_new": [],
+      "stuck": null,
+      "status_after": "live",
+      "events_after": []
+    },
+    {
+      "at": "2026-11-19T17:00:00+08:00",
+      "run": true,
+      "block_version": 2,
+      "messages_read": [],
+      "observations": [],
+      "no_reading_messages": [],
+      "items_after": { "iphone": "claimed", "android": "claimed" },
+      "alerts": [{ "type": "check_missed" }],
+      "blocked_sources": [],
+      "missed_checks_new": ["2026-11-19T13:00:00+08:00"],
+      "stuck": true,
+      "status_after": "live",
+      "events_after": []
+    },
+    {
+      "at": "2026-11-20T09:00:00+08:00",
+      "run": true,
+      "block_version": 2,
+      "messages_read": [],
+      "observations": [],
+      "no_reading_messages": [],
+      "items_after": { "iphone": "claimed", "android": "claimed" },
+      "alerts": [],
+      "blocked_sources": [],
+      "missed_checks_new": [],
+      "stuck": true,
+      "status_after": "live",
+      "events_after": []
+    },
+    {
+      "at": "2026-11-20T13:00:00+08:00",
+      "run": true,
+      "block_version": 2,
+      "messages_read": ["M08"],
+      "observations": [
+        { "message_id": "M08", "item": "android", "verdict": "accepted", "stored_value": "access_ready" }
+      ],
+      "no_reading_messages": [],
+      "items_after": { "iphone": "claimed", "android": "access_ready" },
+      "alerts": [{ "type": "value_changed", "item": "android" }],
+      "blocked_sources": [],
+      "missed_checks_new": [],
+      "stuck": false,
+      "status_after": "live",
+      "events_after": []
+    },
+    {
+      "at": "2026-11-20T17:00:00+08:00",
+      "run": true,
+      "block_version": 2,
+      "messages_read": ["M09", "M10"],
+      "observations": [
+        { "message_id": "M09", "item": "android", "verdict": "accepted", "stored_value": "confirmed" },
+        { "message_id": "M10", "item": "iphone", "verdict": "accepted", "stored_value": "access_ready" }
+      ],
+      "no_reading_messages": [],
+      "items_after": { "iphone": "access_ready", "android": "confirmed" },
+      "alerts": [
+        { "type": "value_changed", "item": "android" },
+        { "type": "value_changed", "item": "iphone" }
+      ],
+      "blocked_sources": [],
+      "missed_checks_new": [],
+      "stuck": false,
+      "status_after": "live",
+      "events_after": []
+    },
+    {
+      "at": "2026-11-23T09:00:00+08:00",
+      "run": true,
+      "block_version": 2,
+      "messages_read": [],
+      "observations": [],
+      "no_reading_messages": [],
+      "items_after": { "iphone": "access_ready", "android": "confirmed" },
+      "alerts": [],
+      "blocked_sources": [],
+      "missed_checks_new": [],
+      "stuck": false,
+      "status_after": "live",
+      "events_after": []
+    },
+    {
+      "at": "2026-11-23T13:00:00+08:00",
+      "run": true,
+      "block_version": 2,
+      "messages_read": ["M11"],
+      "observations": [
+        { "message_id": "M11", "item": "iphone", "verdict": "accepted", "stored_value": "confirmed" }
+      ],
+      "no_reading_messages": [],
+      "items_after": { "iphone": "confirmed", "android": "confirmed" },
+      "alerts": [
+        { "type": "value_changed", "item": "iphone" },
+        { "type": "done" }
+      ],
+      "blocked_sources": [],
+      "missed_checks_new": [],
+      "stuck": false,
+      "status_after": "stopped",
+      "events_after": []
+    }
+  ]
+}
