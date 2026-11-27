@@ -60,7 +60,7 @@ Spec gaps found: R35 says "weekdays"; resolved by decision 6. §10 `isLate`'s `l
 | `lib/schedule.ts` | `GRACE_MINUTES`, `slotsBetween`, `nextSlot`, `missedSlots`, `isLate`, `quietDays`, `isStuck` |
 | `lib/clock.ts` | `readClock`, `writeClock` |
 | `lib/sgt.ts` | + `toSgtIso`, Singapore weekday helper |
-| `tests/schedule.slots.test.ts`, `schedule.late.test.ts`, `schedule.stuck.test.ts`, `clock.test.ts`, `schedule.answer-key.test.ts` | Tests below |
+| `tests/schedule.slots.test.ts`, `schedule.late.test.ts`, `schedule.stuck.test.ts`, `clock.test.ts`, `sgt.iso.test.ts`, `schedule.answer-key.test.ts` | Tests below |
 | `docs/adr/0028-schedule-and-clock.md`, `0029-stuck-by-check-days.md` | New ADRs; amend 0025 |
 
 Who writes what: test-writer → `tests/`; code-writer → `lib/`; documentation → `docs/`.
@@ -95,7 +95,7 @@ Always:
 - [x] `npm test`, `npm run typecheck`, `npm run lint` green
 - [x] Every rule in scope has a test titled with its ID, committed with or before its code. Proven by: `git log`, test titles. **Evidence:** batches B–E commit tests with code; F is tests only
 - [x] Decisions recorded as ADRs with spec updates. Proven by: ADRs 0028, 0029; spec diff. **Evidence:** commit cb64938, plus ADR 0025 amendment in 704c0f2
-- [ ] merge-reviewer: PASS
+- [x] merge-reviewer: PASS (2026-11-28, no must-fix; doc nits addressed)
 
 ## 6. Verification (at close, before merge-reviewer)
 

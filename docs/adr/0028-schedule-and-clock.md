@@ -32,4 +32,4 @@ Milestone 3 needs pure functions for "which slots are due", "is Hawk late" and "
 
 - One rule serves both the dashboard (M8, `isLate`) and the worker (M5, `missedSlots` → `missed_checks` and the `check_missed` alert).
 - The dev panel's "Skip next check" moves the clock to `nextSlot + 30 min`, past grace (M8).
-- Tests: `tests/schedule.slots.test.ts`, `tests/schedule.late.test.ts`, `tests/clock.test.ts`, each with a process-TZ switch; `tests/schedule.answer-key.test.ts` cross-checks `missed_checks_new` for all 17 slots.
+- Tests: `tests/schedule.slots.test.ts` and `tests/schedule.late.test.ts` (each with a process-TZ switch), `tests/clock.test.ts`, and `tests/sgt.iso.test.ts` (`toSgtIso`, with a process-TZ switch); `tests/schedule.answer-key.test.ts` cross-checks `missed_checks_new` for all 17 slots.
