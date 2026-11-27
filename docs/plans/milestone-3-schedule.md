@@ -115,3 +115,4 @@ Always:
 - **Showing red, "no change for N days" and Needs attention:** M8, using `isLate`, `quietDays`, `isStuck`.
 - **`ItemState.since` (slot time or message time):** still M5; either gives the same date in the demo week, so stuck is unaffected.
 - **Dev panel "Skip next check"** = move the clock to `nextSlot + 30 min` without running: M8.
+- **Block v2 schedule (M6):** the answer-key cross-check uses v1's `check_times` and `stuck_after_days` for every slot. The v2 file written in M6 must keep both unchanged (the Wed edit only drops T-103 and adds a lookalike), or the walk must switch blocks by `block_version`.
