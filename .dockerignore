@@ -1,0 +1,19 @@
+# Rebuilt or installed inside the image
+node_modules
+.next
+*.tsbuildinfo
+next-env.d.ts
+coverage
+
+# Never send secrets into the build context
+.env
+.env.*
+!.env.example
+
+# Runtime state is bind-mounted and reset at start
+data/state
+
+# Not needed to build or run the app
+.git
+.claude
+npm-debug.log*

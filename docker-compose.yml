@@ -1,0 +1,19 @@
+# The one command: `docker compose up` builds, resets state and serves Hawk on http://localhost:3000
+# with demo mode on. Works without a .env file (AI reader falls back to mock).
+services:
+  app:
+    build: .
+    image: hawk:local
+    init: true # forwards Ctrl+C / stop signals cleanly
+    ports:
+      - "3000:3000"
+    env_file:
+      - path: .env
+        required: false # optional: holds ANTHROPIC_API_KEY and HAWK_AI=real
+    environment:
+      HAWK_DEMO: "true"
+      HAWK_AI: ${HAWK_AI:-mock}
+      TZ: Asia/Singapore
+    volumes:
+      # State is visible on the host for the demo; it is reset on every start.
+      - ./data/state:/app/data/state
