@@ -30,8 +30,16 @@ yarn-debug.log*
 yarn-error.log*
 .pnpm-debug.log*
 
-# env files (can opt-in for committing if needed)
+# env files: secrets live only in .env (never committed); the example is committed
 .env*
+!.env.example
+
+# hawk runtime state (reset copies from data/seed); keep the folder for the Docker bind mount
+/data/state/*
+!/data/state/.gitkeep
+
+# claude code personal settings
+.claude/settings.local.json
 
 # vercel
 .vercel

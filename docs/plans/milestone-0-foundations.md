@@ -45,10 +45,11 @@ Each decision becomes an ADR (§6 below) and a spec update (§7 below).
 | `tsconfig.json` (gen) | `strict: true`, plus `noUncheckedIndexedAccess: true`; `@/*` alias |
 | `next.config.ts` (gen) | Next config (no options needed yet) |
 | `eslint.config.mjs` (gen) | `eslint-config-next` flat config |
-| `postcss.config.mjs` (gen) | `@tailwindcss/postcss` |
-| `vitest.config.mts` | Node environment, `vite-tsconfig-paths`, `include: ["tests/**/*.test.ts"]`, `env.TZ = "Asia/Singapore"` |
+| `next.config.ts` Tailwind rule (gen) | Current `create-next-app` wires Tailwind through the `@tailwindcss/turbopack` loader; there is no `postcss.config.mjs` |
+| `vitest.config.mts` | Node environment, `@` alias set inline (no `vite-tsconfig-paths`: its `tsconfck` dependency is unmaintained), `include: ["tests/**/*.test.ts"]`, `env.TZ = "Asia/Singapore"` |
 | `.nvmrc` | `26`, the Active LTS |
 | `.gitignore` | Next defaults, plus `.env`, `.env.*` (except `.env.example`), `data/state/*` (except `.gitkeep`), `.claude/settings.local.json` |
+| `.gitattributes` | `* text=auto eol=lf`: LF line endings in the repo and on checkout, so shell/Docker files work and Windows `core.autocrlf` doesn't rewrite them (added after approval, 2026-11-27) |
 | `.env.example` | `HAWK_AI=mock`, `HAWK_DEMO=true`, `HAWK_LLM_MODEL=claude-sonnet-5-5`, `ANTHROPIC_API_KEY=` (empty), `TZ=Asia/Singapore`, each with a comment |
 | `Dockerfile` | Docker image (§5) |
 | `docker-compose.yml` | One `app` service (§5) |
@@ -80,7 +81,7 @@ Each decision becomes an ADR (§6 below) and a spec update (§7 below).
 | `build` | `next build` |
 | `start` | `next start` |
 | `lint` | `eslint .` |
-| `typecheck` | `tsc --noEmit` |
+| `typecheck` | `next typegen && tsc --noEmit` (route types such as `LayoutProps` must exist before `tsc` on a fresh clone) |
 | `test` | `vitest run --passWithNoTests` |
 | `test:watch` | `vitest` |
 | `reset` / `check` / `verify` | `tsx scripts/<name>.ts` |
@@ -111,8 +112,8 @@ Each decision becomes an ADR (§6 below) and a spec update (§7 below).
   - `next` 16.4, `react`/`react-dom` 19.3 (scaffold)
   - `zod` 4.6 (schemas from M1)
 - **Dev:**
-  - `typescript`, `@types/node`, `@types/react`, `@types/react-dom`, `eslint`, `eslint-config-next`, `tailwindcss` 4.3, `@tailwindcss/postcss` (scaffold)
-  - `vitest` 5.1 and `vite-tsconfig-paths` (tests)
+  - `typescript` 5.9, `@types/node` ^22 (matches `engines`), `@types/react`, `@types/react-dom`, `eslint` 9, `eslint-config-next`, `tailwindcss` 4.3, `@tailwindcss/turbopack` (scaffold)
+  - `vitest` 5.1 (tests); `vite-tsconfig-paths` was dropped for an inline alias
   - `tsx` 4.23 (CLI scripts)
 - **Later, not now:**
   - `@anthropic-ai/sdk` (M7)
@@ -266,7 +267,7 @@ After each step I show what was created and wait for your go-ahead. Every commit
 |---|---|---|---|
 | 1 | Copy the spec to `docs/build-spec.md` (unchanged); commit it and this plan on `main`; create branch `chore/m0-foundations` | `git log` | `docs: add build spec and milestone 0 plan` |
 | 2 | Scaffold Next.js in a scratch folder (`create-next-app` refuses non-empty folders), then copy into the repo. TS, ESLint, Tailwind, App Router, no `src/`, no React Compiler, no Cache Components, `AGENTS.md` kept | `npm run build`, `npm run lint` | `chore: scaffold next.js app` |
-| 3 | Tooling: install `zod`, `vitest`, `vite-tsconfig-paths`, `tsx`; `tsconfig` strictness; `vitest.config.mts`; npm scripts and the three script stubs; `.nvmrc`; `engines`; folder skeleton (`.gitkeep`s); `.gitignore`; `.env.example` | `npm test` passes (no tests), `npm run typecheck`, `npm run reset` exits 0, `npm run verify` exits 1 | `chore: add test and script tooling` |
+| 3 | Tooling: install `zod`, `vitest`, `vite-tsconfig-paths`, `tsx`; `tsconfig` strictness; `vitest.config.mts`; npm scripts and the three script stubs; `.nvmrc`; `engines`; folder skeleton (`.gitkeep`s); `.gitignore`; `.gitattributes` (then renormalize); `.env.example` | `npm test` passes (no tests), `npm run typecheck`, `npm run reset` exits 0, `npm run verify` exits 1 | `chore: add test and script tooling` |
 | 4 | Placeholder page and placeholder `@theme` tokens | `npm run dev` shows the page | `feat(app): add placeholder dashboard page` |
 | 5 | Docker: `Dockerfile`, `docker-compose.yml`, `.dockerignore` | `docker compose up --build`, then fetch `http://localhost:3000` and confirm it shows "Demo mode: on"; `docker compose run --rm app npm test`; TZ inside the container is +08:00 | `build(docker): add image and compose setup` |
 | 6 | ADR template and ADRs 0001–0022 | Count is 22, all link to spec sections | `docs(adr): record foundation decisions` |
