@@ -78,6 +78,28 @@ Milestone 8 makes all seven demo moments clickable at `http://localhost:3000`. T
 - **No reader for reset:** `reset` and `upcomingSlots` need no reader or viewer, so the reset route works under `HAWK_AI=real` without fixtures or a key.
 - **Cookie in routes:** the routes read `hawk_viewer` from the `Cookie` header (`cookieValue` in `lib/actions.ts`), because Next's `cookies()` throws outside a Next request, e.g. in the route tests.
 
+### Decided during batch D (for review at the milestone check-in)
+
+- **Viewing as:** two submit buttons with `aria-pressed`, not a select, so it works without JavaScript. `setViewerAction` sets `hawk_viewer` with `path=/`, `httpOnly`, `sameSite=lax` and no expiry (session only).
+- **Dev steps:** one Server Action, `devStepAction` (`step` = `run`, `skip`, `until` or `reset`). One `useActionState` over it is shared by the dev panel, every card's Run check now and the toasts.
+  - A `NoLiveBlockError` refusal shows inline (`role="alert"`) beside the control that ran it (the form's `source`: `panel` or the block id).
+  - With demo off the action refuses inline: "The dev panel is off: it needs HAWK_DEMO=true." The routes still give 404.
+  - While a step runs, the dev buttons are disabled and "Running…" shows.
+  - The Run until select and button are hidden when there are no upcoming slots.
+- **Toasts:** only the last step's alerts; a new step replaces them. Newest on top. Each closes after 8 s, paused while the pointer or focus is on them. Header "Type · block id · time" (e.g. "Source blocked · H-001 · " and the alert's time), then the R37 text; `role="status"`.
+- **Card evidence:** what changed first. Then each other item with stored proof gets its own line: label, state and proof line (the changed item's proof is not repeated). Each `claimed` item gets "no proof · last proven: X". With no change: "No change recorded yet." Quotes are in curly quotes (“…”). The proof link text is "Proof: " plus the message id (e.g. "Proof: M02"). A stopped status reads with its reason, e.g. "stopped (done)". A draft with a null title reads "Untitled draft". A card never checked shows "Not checked yet".
+- **Empty states**, one line per section:
+  - Latest alerts: "No alerts yet."
+  - Needs attention: "Nothing needs you right now." plus " Next check <time>." when an upcoming slot exists.
+  - Watching: "No block is running quietly. Live blocks with nothing to act on show here."
+  - Stopped: "No block has stopped. Blocks move here when done, expired or replaced."
+  - Drafts: "No drafts. A draft shows here with its lint problems."
+- **Approve:** `approveAction` revalidates `/` and redirects to `/` on success. `saveEditAction` revalidates `/` and stays on the page.
+- **Time format:** `sgtTime`, exported from `lib/alerts.ts`, is the single time formatter (R37 format); `app/components/format.ts` re-exports it as `formatTime`.
+- **Files:** `app/actions.ts` (`"use server"`: `setViewerAction`, `devStepAction`, `saveEditAction`, `approveAction`); `app/action-types.ts` (`DevActionState`, `INITIAL_DEV_STATE`, `ActionResult`; apart because a `"use server"` file may export only async functions); `app/dashboard-data.ts` (`loadDashboard`: reads the files and clock, calls `buildDashboard` and `upcomingSlots`). `app/components/`: `block-card`, `dev-actions` (provider, dev panel, Run check now, toasts), `draft-card`, `format`, `icons`, `latest-alerts`, `section`, `ui`, `viewer-switcher`.
+
+**Open for the check-in:** R37 alert text shows raw values with underscores ("in_review → claimed"), while cards say "in review". Changing it would change alert texts that M5 tests pin, so it is left as is for now.
+
 ### Decided during batches E and F logic (for review at the milestone check-in)
 
 `lib/history-view.ts` (`buildHistoryView`, `buildThreadView`) and `lib/diff.ts` (`diffBlocks`) are pure. They share `nameOf`, `cardVersion`, `alertVersion`, `findViewer` and `seesAlerts` with `lib/dashboard.ts`.

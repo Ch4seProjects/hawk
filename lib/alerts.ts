@@ -38,7 +38,7 @@ const SGT_TIME = new Intl.DateTimeFormat("en-US", {
 });
 
 /** `timestamp` in Singapore as e.g. "Tue 17 Nov 11:30"; parts in a fixed order. */
-function sgtTime(timestamp: string): string {
+export function sgtTime(timestamp: string): string {
   const parts = SGT_TIME.formatToParts(new Date(timestamp));
   const part = (type: Intl.DateTimeFormatPartTypes): string =>
     parts.find((p) => p.type === type)?.value ?? "";

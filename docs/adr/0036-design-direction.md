@@ -33,6 +33,12 @@ Milestone 8 builds the first real screens ([ADR 0035](0035-dashboard-roles-and-r
 7. **Icons:** Lucide (ISC licence). Only the SVGs used are copied into `app/components/icons.tsx`, with the ISC notice. No icon package.
 8. **Tokens** (colours, radius, font) live only in `app/globals.css`.
 
+### Decided during batch D (for review at the milestone check-in)
+
+- **Layout:** page content is `max-w-6xl`; prose (quotes, alert text, empty states) is `max-w-prose`. The header is white, with the dev panel as a second row (demo only).
+- **Type tokens** are in rem: meta 0.75, body 0.875, list heading 0.8125, card title 0.9375, page title 1.25 (12, 14, 13, 15, 20px at a 16px root).
+- **Toast accent bar** (left border) by alert type: `value_changed` blue, `claim_without_proof` amber, `source_blocked` and `check_missed` red, `done` green, `expired` grey. The type is always written in the toast too.
+
 ## Alternatives considered
 
 - **Untitled UI icons:** the user's first choice. Its licence forbids publishing the icons in repos or public code, and this repo is submitted, so the user chose Lucide.
