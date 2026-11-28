@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { AlertTypeSchema, BlockStatusSchema } from "./block";
 import { Id, SgtTimestamp } from "./common";
-import { VerdictSchema } from "./history";
+import { CheckRunSchema, VerdictSchema } from "./history";
 
 // docs/answer-key.json, per check slot (ADR 0025, M1 plan §3.1). Shape only.
 
@@ -41,7 +41,7 @@ export const ExpectedAlertSchema = z.strictObject({
 });
 export type ExpectedAlert = z.infer<typeof ExpectedAlertSchema>;
 
-/** Expected outcome of one check slot. `block_version` and `stuck` are null when skipped. */
+/** Expected outcome of one check slot. `block_version`, `stuck` and `check_status` are null when skipped. */
 export const AnswerKeySlotSchema = z.strictObject({
   at: SgtTimestamp,
   run: z.boolean(),
@@ -52,6 +52,8 @@ export const AnswerKeySlotSchema = z.strictObject({
   items_after: z.record(Id, Id),
   alerts: z.array(ExpectedAlertSchema),
   blocked_sources: z.array(Id),
+  // The check run's status; null when the slot did not run (ADR 0030).
+  check_status: CheckRunSchema.shape.status.nullable(),
   missed_checks_new: z.array(SgtTimestamp),
   stuck: z.boolean().nullable(),
   status_after: BlockStatusSchema,
