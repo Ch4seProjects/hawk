@@ -75,6 +75,8 @@ export const BlockSchema = z
     approved_by: Id.nullable(),
     approved_at: SgtTimestamp.nullable(),
     visible_to: z.array(Id),
+    /** Card title, 1–60 characters; written by the coordinator, approved with the block (ADR 0035). */
+    title: z.string().min(1).max(60),
     goal: z.string().min(1),
     not_counted: z.array(z.string().min(1)),
     sources: z.array(z.string().min(1)),

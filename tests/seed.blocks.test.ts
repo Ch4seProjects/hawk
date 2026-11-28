@@ -39,6 +39,7 @@ const EXPECTED_H001 = {
   approved_by: null,
   approved_at: null,
   visible_to: ["u_maya", "u_leo"],
+  title: "Mobile apps test readiness",
   goal: "Maya has confirmed in the thread that she can log in and test both the iPhone and Android builds.",
   not_counted: [
     "build submitted for store or beta review",
@@ -92,6 +93,11 @@ describe("seed blocks/H-001.v1.json", () => {
     expect(loadH001()).toEqual(EXPECTED_H001);
   });
 
+  it('seed: H-001.v1 has title "Mobile apps test readiness" (plan M8 decision 11)', () => {
+    expect((readH001() as Record<string, unknown>).title).toBe("Mobile apps test readiness");
+    expect(loadH001().title).toBe("Mobile apps test readiness");
+  });
+
   it("R12: H-001 request is stored exactly as written in spec §1", () => {
     expect(loadH001().request).toBe(REQUEST_SENTENCE);
   });
@@ -142,6 +148,10 @@ describe("seed blocks/H-002.v1.json (vague block, ADR 0022)", () => {
     const raw = readH002();
     expect(isPlainObject(raw)).toBe(true);
     expect(raw).toMatchObject({ id: "H-002", version: 1, status: "draft" });
+  });
+
+  it('seed: H-002 has title "Apps follow-up" (plan M8 decision 11)', () => {
+    expect((readH002() as Record<string, unknown>).title).toBe("Apps follow-up");
   });
 
   it("seed: H-002 has the ADR 0022 request, goal and sources", () => {
