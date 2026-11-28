@@ -87,28 +87,28 @@ Each step: test-writer → test-runner (red, right reason) → code-writer → t
 ## 5. Acceptance criteria
 
 From spec §14:
-- [ ] `npm run verify` matches the answer key for M01–M11. Proven by: `npm run verify` prints 17 PASS rows and exits 0; `tests/verify.test.ts` green
-- [ ] Verify can fail. Proven by: the tampered-reading test reports a mismatch and a non-zero exit
-- [ ] Moment 5 works in code. Proven by: R12/R13 tests: v2 `in_review` while v1 runs; approval stops v1 `superseded`
-- [ ] Verify leaves the user's state alone. Proven by: test comparing `data/state` (or a stand-in) before and after; the replay uses a temp dir
-- [ ] Open items resolved. Proven by: spec §16 marks the approval gate and the v2 file resolved
+- [x] `npm run verify` matches the answer key for M01–M11. Proven by: `npm run verify` prints 17 PASS rows and exits 0; `tests/verify.test.ts` green
+- [x] Verify can fail. Proven by: the tampered-reading test reports a mismatch and a non-zero exit
+- [x] Moment 5 works in code. Proven by: R12/R13 tests: v2 `in_review` while v1 runs; approval stops v1 `superseded`
+- [x] Verify leaves the user's state alone. Proven by: test comparing `data/state` (or a stand-in) before and after; the replay uses a temp dir
+- [x] Open items resolved. Proven by: spec §16 marks the approval gate and the v2 file resolved
 
 Always:
-- [ ] `npm test`, `npm run typecheck`, `npm run lint`, `npm run verify` green
-- [ ] Every rule in scope has a test titled with its ID, committed with or before its code. Proven by: `git log`, test titles
-- [ ] Decisions recorded as ADRs with spec updates, each batch with its own docs. Proven by: ADR 0034, spec diff per commit
+- [x] `npm test`, `npm run typecheck`, `npm run lint`, `npm run verify` green
+- [x] Every rule in scope has a test titled with its ID, committed with or before its code. Proven by: `git log`, test titles
+- [x] Decisions recorded as ADRs with spec updates, each batch with its own docs. Proven by: ADR 0034, spec diff per commit
 - [ ] merge-reviewer: PASS
 
 ## 6. Verification (at close, before merge-reviewer)
 
 | Check | Command or action | Result |
 |---|---|---|
-| Unit tests | `npm test` | … |
-| Types | `npm run typecheck` | … |
-| Lint | `npm run lint` | … |
-| Answer key | `npm run verify` | … |
-| Container (`lib/`, `scripts/` changed) | rebuild; `docker compose up` serves :3000; `docker compose run --rm app npm test`; `docker compose run --rm app npm run verify` | … |
-| Each acceptance criterion | its "proven by" check from §5 | … |
+| Unit tests | `npm test` | 1254/1254 passed, 36 files |
+| Types | `npm run typecheck` | clean |
+| Lint | `npm run lint` | clean |
+| Answer key | `npm run verify` | 17 PASS rows (Thu 19 13:00 `PASS  (skipped)`), `17/17 slots match the answer key`, exit 0; `data/` unchanged |
+| Container (`lib/`, `scripts/` changed) | rebuild; `docker compose up` serves :3000; `docker compose run --rm app npm test`; `docker compose run --rm app npm run verify` | image rebuilt; `docker compose up` served :3000 (HTTP 200); container `npm test` 1254/1254; container verify 17/17, exit 0 |
+| Each acceptance criterion | its "proven by" check from §5 | all met (§5); tampered M02, M08 and M11-removed replays fail, CLI exits 1 |
 
 ## 7. Open items
 
