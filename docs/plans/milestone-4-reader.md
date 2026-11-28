@@ -69,6 +69,8 @@ Dependencies: **none**.
 
 Each step: test-writer → test-runner (red, right reason) → code-writer → test-runner (green: `npm test`, `typecheck`, `lint`) → documentation if needed. One commit per batch; one check-in at the end.
 
+**Change during execution (user-approved 2026-11-28):** batches B and C were committed together as `feat(reader): read listed threads and report blocked sources`. `readSources`'s signature includes the blocked result, so step 1's code already handled `forbidden` and `not_found`; committing the C tests with that code keeps tests with or before their code.
+
 Reader tests use small in-memory chats (plain objects), plus the real seed via `loadChat`. All instants are explicit `+08:00` strings.
 
 | Batch / commit | Step | Red: failing tests | Green |
