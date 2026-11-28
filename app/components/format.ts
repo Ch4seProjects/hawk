@@ -61,3 +61,55 @@ export const ALERT_ACCENT: Record<AlertType, string> = {
   done: "border-l-state-confirmed",
   expired: "border-l-list-stopped",
 };
+
+/** An observation's reason code as one plain sentence (History page). */
+const REASON_TEXT: Record<string, string> = {
+  quote_not_found: "The quote is not in the message word for word.",
+  author_not_counted: "The author is not one of the people who count for this block.",
+  value_not_allowed: "The value is not one this item allows.",
+  confirm_requires_manager: "Only the manager can confirm this.",
+  proof_missing: "The message lacks the proof this value needs, and the item can't be claimed.",
+  would_downgrade: "A claim can't replace a value that was already proven.",
+  confirmed_is_final: "The item is already confirmed; confirmed is final.",
+  invalid_ai_output: "The AI output failed the schema, so nothing was read.",
+};
+
+/** A reason code in words; an unknown code falls back to the code with underscores as spaces. */
+export function reasonText(code: string): string {
+  return REASON_TEXT[code] ?? code.replaceAll("_", " ");
+}
+
+const CHECK_STATUS_TEXT: Record<string, string> = {
+  ok: "ok: every source was read",
+  partial: "partial: a source was blocked or an AI call failed; unread messages are tried again next check",
+};
+
+/** A check's status in words. */
+export function checkStatusText(status: string): string {
+  return CHECK_STATUS_TEXT[status] ?? status;
+}
+
+export type CodePart = { code: boolean; text: string };
+
+/**
+ * A lint message split on paired backticks into text and code parts, with no
+ * empty parts. An unpaired backtick stays literal in the text.
+ */
+export function codeParts(text: string): CodePart[] {
+  const parts: CodePart[] = [];
+  const push = (code: boolean, value: string): void => {
+    if (value !== "") parts.push({ code, text: value });
+  };
+  let rest = text;
+  for (;;) {
+    const open = rest.indexOf("`");
+    const close = open === -1 ? -1 : rest.indexOf("`", open + 1);
+    if (close === -1) {
+      push(false, rest);
+      return parts;
+    }
+    push(false, rest.slice(0, open));
+    push(true, rest.slice(open + 1, close));
+    rest = rest.slice(close + 1);
+  }
+}

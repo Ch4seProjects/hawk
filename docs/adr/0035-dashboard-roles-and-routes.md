@@ -155,6 +155,28 @@ Milestone 8 makes all seven demo moments clickable at `http://localhost:3000`. T
 - **Files:** `app/page-data.ts`; `app/blocks/[id]/page.tsx`, `app/blocks/[id]/edit/page.tsx`, `app/blocks/[id]/review/[version]/page.tsx`, `app/threads/[id]/page.tsx`. `app/components/`: `page-shell`, `timeline`, `field-diff`, `edit-form`, `approve-dialog`, `lint-result`; `ArrowLeftIcon` in `icons`.
 - **Tests:** `tests/history-view.test.ts` gains "history: an unknown block id throws a plain Error naming the block". The pages themselves are covered by the ux-reviewer and the browser walk-through (decision 16), not unit tests.
 
+### Decided after the ux review (confirmed by the user on 2026-11-29)
+
+- **Run check now (refines decision 6):** shown only on a **live** card in demo mode (`runCheck = demo && status === "live"`, R10). A stopped card (moment 7) and v1 before its first approval don't offer it: there it could only fail with "no live block".
+- **Approve only when lint passes (refines the review page):** `loadReviewPage` returns `canApprove`: raw status `in_review` and no lint reasons at `now`. "Approve vN" shows only then. An in-review version with lint problems reads "Lint must pass before this can be approved." `approveVersion` still refuses on the server (R11).
+- **Wednesday edit only while it is ahead (refines the edit page):** "Load Wednesday edit" shows only while the prepared edit's `version` is greater than the latest version in state. Once v2 exists it is gone, and `?load=wednesday` falls back to the latest made into v3. Before this, saving it after v2 failed with "Wrong version".
+- **Plain words in History:** a reason shows a plain sentence, then the raw code in small text (`reasonText` in `app/components/format.ts`):
+  - `quote_not_found`: "The quote is not in the message word for word."
+  - `author_not_counted`: "The author is not one of the people who count for this block."
+  - `value_not_allowed`: "The value is not one this item allows."
+  - `confirm_requires_manager`: "Only the manager can confirm this."
+  - `proof_missing`: "The message lacks the proof this value needs, and the item can't be claimed."
+  - `would_downgrade`: "A claim can't replace a value that was already proven."
+  - `confirmed_is_final`: "The item is already confirmed; confirmed is final."
+  - `invalid_ai_output`: "The AI output failed the schema, so nothing was read."
+  - An unknown code shows with its underscores as spaces.
+- **Check status in History:** the check row reads `checkStatusText`: "ok: every source was read" or "partial: a source was blocked or an AI call failed; unread messages are tried again next check".
+- **Lint messages:** backticked parts render as `<code>` (`codeParts`), so no literal backticks show (R9).
+- **Small fixes:** the edit page says "status in review", not "in_review". The late chip has its own class, `metaChipLate`, instead of `text-late` layered over `text-ink-muted`. The "AI read" and "Code decided" boxes in the timeline are `<div>`s, not labelled `<section>` landmarks.
+- **Tests:** `tests/page-data.test.ts` (R11 `canApprove`, R12 Wednesday edit), `tests/format.test.ts` (reason sentences, check status, R9 `codeParts`) and 4 Run check now tests in `tests/dashboard.test.ts`.
+
+**Open for the check-in:** demo Part 1 step 3 ("v1 lint passes", as Leo) has no coordinator screen, because the review page is manager-only. Where Latest alerts sits at phone width (to check in the walk-through). The approve dialog's width at 375px. A "Back to history" link on the thread page.
+
 ## Alternatives considered
 
 - **`request` as the card title:** it is the manager's exact words, stored once and never edited (R12), so the coordinator could not give the card a short label of their own.
@@ -171,4 +193,4 @@ Milestone 8 makes all seven demo moments clickable at `http://localhost:3000`. T
 - `readBlocks` gives `null` for H-002 (it fails `BlockSchema`), so the Drafts section needs the raw file to lint.
 - README (M9) says the switcher stands in for login.
 - `.env.example` should list `HAWK_STATE_DIR` and `HAWK_SEED_DIR` (batch C).
-- Tests: `tests/dashboard.test.ts`, `tests/dashboard.moments.test.ts`, `tests/dev.test.ts`, `tests/dev.api.test.ts`, `tests/actions.test.ts`, `tests/history-view.test.ts`, `tests/diff.test.ts`, plus title tests in `tests/schemas.block.test.ts` and the seed tests.
+- Tests: `tests/dashboard.test.ts`, `tests/dashboard.moments.test.ts`, `tests/dev.test.ts`, `tests/dev.api.test.ts`, `tests/actions.test.ts`, `tests/history-view.test.ts`, `tests/diff.test.ts`, `tests/page-data.test.ts`, `tests/format.test.ts`, plus title tests in `tests/schemas.block.test.ts` and the seed tests.

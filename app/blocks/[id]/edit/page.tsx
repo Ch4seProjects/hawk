@@ -39,7 +39,7 @@ export default async function EditPage({ params, searchParams }: PageProps<"/blo
         <p className="max-w-prose text-body text-ink-muted">
           {data.source === "wednesday"
             ? `From the seed's prepared edit for ${id}. Saving creates the next version, in review, until the manager approves it.`
-            : `The JSON is v${data.latest} with version set to ${next}, status in_review, and approval and stop reason cleared. Change what you need, then save; the manager approves it.`}
+            : `The JSON is v${data.latest} with version set to ${next}, status in review, and approval and stop reason cleared. Change what you need, then save; the manager approves it.`}
         </p>
         <div className="flex flex-wrap gap-2">
           {data.source === "latest" && data.hasWednesday ? (

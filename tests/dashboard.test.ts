@@ -785,6 +785,43 @@ describe("buildDashboard actions", () => {
       expect(waiting(viewerId, false).actions).toMatchObject({ runCheck: false, history: true });
     }
   });
+
+  // ux-review fix: "Run check now" only makes sense for a card that runs, so
+  // runCheck = demo AND the card's version is live (a stopped or not-yet-approved
+  // block is never checked, R10).
+  it("dashboard: run check is offered on a live card in demo mode", () => {
+    for (const viewerId of ["u_maya", "u_leo"]) {
+      const card = cardOf(build({ blocks: [entry(liveBlock())], now: TUE_09, viewerId, demo: true }));
+      expect(card.status).toBe("live");
+      expect(card.actions.runCheck).toBe(true);
+    }
+  });
+
+  it("dashboard: run check is not offered on a live card with demo mode off", () => {
+    const card = cardOf(build({ blocks: [entry(liveBlock())], now: TUE_09, demo: false }));
+    expect(card.status).toBe("live");
+    expect(card.actions.runCheck).toBe(false);
+  });
+
+  it("dashboard: run check is not offered on a stopped card, even in demo mode", () => {
+    for (const viewerId of ["u_maya", "u_leo"]) {
+      const stopped = liveBlock({ status: "stopped", stop_reason: "manual" });
+      const card = cardOf(build({ blocks: [entry(stopped)], now: TUE_09, viewerId, demo: true }));
+      expect(card.status).toBe("stopped");
+      expect(card.actions.runCheck).toBe(false);
+      expect(card.actions.history).toBe(true);
+    }
+  });
+
+  it("dashboard: run check is not offered on an in_review v1 card before the first approval, even in demo mode", () => {
+    const stateDir = resetSeed();
+    for (const viewerId of ["u_maya", "u_leo"]) {
+      const card = cardOf(build({ blocks: entriesOf(stateDir), now: SIM_START, viewerId, demo: true }));
+      expect(card.status).toBe("in_review");
+      expect(card.actions.runCheck).toBe(false);
+      expect(card.actions.history).toBe(true);
+    }
+  });
 });
 
 // --- Drafts: R9 --------------------------------------------------------------

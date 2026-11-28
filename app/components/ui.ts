@@ -8,9 +8,13 @@ export const primaryButton = `${BUTTON_BASE} bg-ink text-white hover:bg-ink/85`;
 
 export const secondaryButton = `${BUTTON_BASE} border border-line bg-card text-ink hover:bg-well`;
 
+const META_CHIP_BASE = "inline-flex items-center gap-1 rounded-full border border-line bg-card px-2 py-0.5 text-meta font-medium";
+
 /** Small outlined meta chip: last checked, version, "no change for N days". */
-export const metaChip =
-  "inline-flex items-center gap-1 rounded-full border border-line bg-card px-2 py-0.5 text-meta font-medium text-ink-muted";
+export const metaChip = `${META_CHIP_BASE} text-ink-muted`;
+
+/** The meta chip for a late check: the same chip with `text-late` instead of the muted ink. */
+export const metaChipLate = `${META_CHIP_BASE} text-late`;
 
 /** A filled pill (item states, badges); colours are added per use. */
 export const pill = "inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-meta font-medium";

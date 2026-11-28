@@ -54,8 +54,10 @@ export default async function ReviewPage({ params }: PageProps<"/blocks/[id]/rev
           {`v${version} · ${status}`}
         </h2>
         <LintResult reasons={data.lint} />
-        {data.status === "in_review" ? (
+        {data.canApprove ? (
           <ApproveDialog blockId={id} version={version} liveVersion={data.liveVersion} />
+        ) : data.status === "in_review" ? (
+          <p className="max-w-prose text-body text-ink-muted">Lint must pass before this can be approved.</p>
         ) : (
           <p className="max-w-prose text-body text-ink-muted">
             {`This version is ${status}. Only a version in review can be approved.`}

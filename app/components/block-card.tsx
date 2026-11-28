@@ -2,7 +2,7 @@ import Link from "next/link";
 import { RunCheckButton } from "@/app/components/dev-actions";
 import { formatTime, proofLabel, stateLabel, statePillClass } from "@/app/components/format";
 import { ClockIcon, HistoryIcon, LockIcon, PencilIcon } from "@/app/components/icons";
-import { metaChip, pill, primaryButton, secondaryButton } from "@/app/components/ui";
+import { metaChip, metaChipLate, pill, primaryButton, secondaryButton } from "@/app/components/ui";
 import type { Card, CardItem, CardProof } from "@/lib/dashboard";
 
 // One block card (spec §11), top to bottom: title, id · version · status →
@@ -98,7 +98,7 @@ function MetaChips({ card }: { card: Card }) {
   const { at, late } = card.lastChecked;
   return (
     <ul className="flex flex-wrap gap-2" aria-label="Status">
-      <li className={late ? `${metaChip} text-late` : metaChip}>
+      <li className={late ? metaChipLate : metaChip}>
         <ClockIcon size={14} />
         {at === null ? (
           "Not checked yet"

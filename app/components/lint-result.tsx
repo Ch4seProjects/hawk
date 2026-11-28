@@ -1,3 +1,4 @@
+import { codeParts } from "@/app/components/format";
 import { CircleCheckIcon } from "@/app/components/icons";
 import type { LintReason } from "@/lib/lint";
 
@@ -14,7 +15,17 @@ export function LintReasonList({ reasons }: { reasons: LintReason[] }) {
             {reason.rule}
           </span>
           <code className="text-meta text-ink-muted">{reason.field}</code>
-          <span className="max-w-prose text-body text-ink">{reason.message}</span>
+          <span className="max-w-prose text-body text-ink">
+            {codeParts(reason.message).map((part, i) =>
+              part.code ? (
+                <code key={i} className="text-meta">
+                  {part.text}
+                </code>
+              ) : (
+                <span key={i}>{part.text}</span>
+              ),
+            )}
+          </span>
         </li>
       ))}
     </ul>

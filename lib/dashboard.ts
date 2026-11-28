@@ -259,7 +259,8 @@ function buildCard(
   const items = cardItems(block, history, people);
   const actions: Card["actions"] = {
     edit: role === "coordinator",
-    runCheck: demo,
+    // Only a live card is checked (R10): a stopped or not-yet-approved one has nothing to run.
+    runCheck: demo && status === "live",
     history: true,
   };
   if (role === "manager" && waiting !== undefined) actions.approve = { version: waiting.version };

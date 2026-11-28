@@ -102,9 +102,19 @@ function nextDraftJson(raw: unknown, latest: number): string {
   return JSON.stringify(draft, null, 2);
 }
 
+/** True when `json`'s `version` is a number greater than `latest`; anything else is not ahead. */
+function isAhead(json: string, latest: number): boolean {
+  try {
+    const parsed: unknown = JSON.parse(json);
+    return isObject(parsed) && typeof parsed.version === "number" && parsed.version > latest;
+  } catch {
+    return false;
+  }
+}
+
 /**
  * The edit page's data, or null for a block with no version in state. With
- * `load` = "wednesday" and a prepared edit in the seed, the textarea starts
+ * `load` = "wednesday" and a prepared edit in the seed that is ahead of state, the textarea starts
  * from it (`loadWednesdayEdit`); otherwise from the latest version as the next draft.
  */
 export function loadEditPage(ctx: PageContext, blockId: string, load: string | undefined): EditPageData | null {
@@ -117,6 +127,9 @@ export function loadEditPage(ctx: PageContext, blockId: string, load: string | u
   } catch {
     wednesday = null;
   }
+
+  // The prepared edit counts only while it is ahead of state (once v2 is saved it is spent).
+  if (wednesday !== null && !isAhead(wednesday, latest)) wednesday = null;
 
   const raw = readRawBlock(ctx.stateDir, blockId, latest);
   const title = isObject(raw) ? stringOrNull(raw.title) : null;
@@ -141,6 +154,8 @@ export type ReviewPageData = {
   json: string;
   /** The highest other live version: the one approval would stop. */
   liveVersion: number | null;
+  /** Approval is on offer: the raw status is `in_review` and lint is clean (R11). */
+  canApprove: boolean;
 };
 
 /**
@@ -159,18 +174,21 @@ export function loadReviewPage(ctx: PageContext, blockId: string, version: numbe
   const previous = versions.filter((b) => b.version < version).at(-1);
   const against = (status === "in_review" ? live : undefined) ?? previous;
 
+  const lint = lintBlock(raw, { now: ctx.now, people: ctx.people });
+
   return {
     blockId,
     version,
     title: isObject(raw) ? stringOrNull(raw.title) : null,
     status,
     stopReason: isObject(raw) ? stringOrNull(raw.stop_reason) : null,
-    lint: lintBlock(raw, { now: ctx.now, people: ctx.people }),
+    lint,
     compare:
       self !== undefined && against !== undefined
         ? { against: against.version, changes: diffBlocks(against, self) }
         : null,
     json: JSON.stringify(raw, null, 2),
     liveVersion: live?.version ?? null,
+    canApprove: status === "in_review" && lint.length === 0,
   };
 }

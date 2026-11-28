@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import { ALERT_ACCENT, ALERT_TYPE_LABELS, formatTime, stateLabel } from "@/app/components/format";
+import { ALERT_ACCENT, ALERT_TYPE_LABELS, checkStatusText, formatTime, reasonText, stateLabel } from "@/app/components/format";
 import { LockIcon } from "@/app/components/icons";
 import { metaChip, pill } from "@/app/components/ui";
 import type { TimelineEntry } from "@/lib/history-view";
@@ -44,7 +44,7 @@ function CheckRow({ entry }: { entry: Extract<TimelineEntry, { kind: "check" }> 
   return (
     <div className="flex flex-col gap-2">
       <p className="text-body text-ink">
-        <span className="font-medium">Check ran</span> · {entry.status}
+        <span className="font-medium">Check ran</span> · {checkStatusText(entry.status)}
       </p>
       {entry.blockedSources.length > 0 ? (
         <ul className="flex flex-wrap gap-2" aria-label="Blocked sources">
@@ -88,7 +88,7 @@ function ObservationRow({ entry }: { entry: Extract<TimelineEntry, { kind: "obse
         · {entry.author}
       </p>
       <div className="grid gap-2 sm:grid-cols-2">
-        <section aria-label="AI read" className="flex flex-col gap-1 rounded-card border border-line p-3">
+        <div className="flex flex-col gap-1 rounded-card border border-line p-3">
           <p className="text-meta font-semibold text-ink-muted">AI read</p>
           {invalid ? (
             <p className="text-body text-ink">No valid reading: the AI output failed the schema.</p>
@@ -103,8 +103,8 @@ function ObservationRow({ entry }: { entry: Extract<TimelineEntry, { kind: "obse
               <Field label="Quote">{ai.quote === null ? <Raw value={null} /> : `“${ai.quote}”`}</Field>
             </dl>
           )}
-        </section>
-        <section aria-label="Code decided" className="flex flex-col gap-1 rounded-card border border-line p-3">
+        </div>
+        <div className="flex flex-col gap-1 rounded-card border border-line p-3">
           <p className="text-meta font-semibold text-ink-muted">Code decided</p>
           <dl className="flex flex-col gap-1">
             <Field label="Verdict">
@@ -113,14 +113,15 @@ function ObservationRow({ entry }: { entry: Extract<TimelineEntry, { kind: "obse
             </Field>
             {entry.reason === undefined ? null : (
               <Field label="Reason">
-                <code className="text-meta">{entry.reason}</code>
+                {reasonText(entry.reason)}{" "}
+                <code className="text-meta text-ink-muted">{entry.reason}</code>
               </Field>
             )}
             <Field label="Stored">
               {entry.storedValue === null ? <span className="text-ink-muted">nothing</span> : stateLabel(entry.storedValue)}
             </Field>
           </dl>
-        </section>
+        </div>
       </div>
     </div>
   );
