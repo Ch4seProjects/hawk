@@ -25,6 +25,13 @@ Milestone 6 makes `npm run verify` replay all 17 answer-key slots, including Wed
 
 Layout: `lib/verify.ts` exports `replayAnswerKey({ seedDir, key, reader }): Promise<SlotReport[]>`, one `{ at, pass, mismatches: string[] }` per slot, and `formatReport`. `scripts/verify.ts` is a thin entry: it prints the 17-row PASS/FAIL table and exits 1 on any mismatch.
 
+### Decided during batches B+C (for review at the milestone check-in)
+
+- **No `stop_reason` check on propose:** `proposeVersion` checks only the schema, `id`, `version`, `request`, status `in_review` and approval null. It does not look at a draft's `stop_reason`. It accepts `now` but does not read it yet; `now` is reserved for an audit record.
+- **Supersede scope:** approval stops **every** other `live` version of the same ID, not just the one before it. A superseded version keeps its `approved_by` and `approved_at`.
+- **Counting versions:** existing versions come from the `blocks/<id>.v<N>.json` file names (`blockVersions` in `lib/blocks.ts`). A file that fails the schema still counts toward "highest existing + 1". The latest version's `request` is read from its raw JSON (`readRawBlock`), so the request check works even if that file fails the schema.
+- **Known limit (recorded, not fixed in M6):** if two versions wait at once (say v2 and v3), approving v3 and then v2 stops v3, because approval supersedes every other live version. The newer approved version ends up `stopped`. The demo never does this. The worker guard still runs only the highest live version. The user chose to record this rather than fix it.
+
 ## Alternatives considered
 
 - **v2 in `data/seed/blocks/`:** reset would copy it, so v2 would sit in state from Monday and spoil demo moment 5.
@@ -38,4 +45,5 @@ Layout: `lib/verify.ts` exports `replayAnswerKey({ seedDir, key, reader }): Prom
 - Closes the §16 items "Approval gate" and "Block v2 seed file for verify". ADR 0025 is amended for the v2 file and event times.
 - M8's edit form and Approve button call `proposeVersion` and `approveVersion`; Leo's edit can load the v2 file.
 - M7 reruns `HAWK_AI=real npm run verify` and explains any differences.
+- Approving an older waiting version after a newer one stops the newer one (known limit above). Fixing it needs a new ADR.
 - Tests: `tests/versions.test.ts`, `tests/seed.versions.test.ts`, `tests/verify.test.ts`, plus additions to `tests/schemas.block.test.ts` and `tests/worker.test.ts`.

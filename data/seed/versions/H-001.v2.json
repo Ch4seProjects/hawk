@@ -1,0 +1,124 @@
+{
+  "id": "H-001",
+  "version": 2,
+  "request": "Tell me when I can test both of our mobile apps.",
+  "requested_by": "u_maya",
+  "status": "in_review",
+  "approved_by": null,
+  "approved_at": null,
+  "visible_to": [
+    "u_maya",
+    "u_leo"
+  ],
+  "goal": "Maya has confirmed in the thread that she can log in and test both the iPhone and Android builds.",
+  "not_counted": [
+    "build submitted for store or beta review",
+    "build uploaded but still processing",
+    "a test link posted without a login",
+    "someone other than Maya saying the apps are done",
+    "a developer saying it works on their own device"
+  ],
+  "sources": [
+    "T-101",
+    "T-102"
+  ],
+  "people_who_count": [
+    "u_maya",
+    "u_raj",
+    "u_kim"
+  ],
+  "items": {
+    "iphone": {
+      "label": "iPhone app",
+      "values": {
+        "in_review": {
+          "requires": []
+        },
+        "link_only": {
+          "requires": [
+            "url"
+          ]
+        },
+        "access_ready": {
+          "requires": [
+            "url",
+            "login"
+          ]
+        },
+        "claimed": {
+          "requires": []
+        },
+        "confirmed": {
+          "author_in": [
+            "u_maya"
+          ]
+        }
+      }
+    },
+    "android": {
+      "label": "Android app",
+      "values": {
+        "in_review": {
+          "requires": []
+        },
+        "link_only": {
+          "requires": [
+            "url"
+          ]
+        },
+        "access_ready": {
+          "requires": [
+            "url",
+            "login"
+          ]
+        },
+        "claimed": {
+          "requires": []
+        },
+        "confirmed": {
+          "author_in": [
+            "u_maya"
+          ]
+        }
+      }
+    }
+  },
+  "done_when": {
+    "all": [
+      {
+        "item": "iphone",
+        "is": "confirmed"
+      },
+      {
+        "item": "android",
+        "is": "confirmed"
+      }
+    ]
+  },
+  "alert_on": [
+    "value_changed",
+    "claim_without_proof",
+    "source_blocked",
+    "check_missed",
+    "done",
+    "expired"
+  ],
+  "check_times": {
+    "days": [
+      1,
+      2,
+      3,
+      4,
+      5
+    ],
+    "times": [
+      "09:00",
+      "13:00",
+      "17:00"
+    ]
+  },
+  "stuck_after_days": 2,
+  "stop_when": "done_or_expired",
+  "expires_on": "2026-12-18",
+  "stop_reason": null
+}

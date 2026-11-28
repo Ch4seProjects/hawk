@@ -455,3 +455,38 @@ describe("BlockSchema checks shape only, not R2–R8 semantics (ADR 0023)", () =
     expect(result.success).toBe(true);
   });
 });
+
+// Plan milestone 6 decision 4 (ADR 0034): approved_by and approved_at are set
+// together or not at all, so an approved block always has a go-live time (R10, R33).
+describe("BlockSchema approval fields (R10)", () => {
+  it("R10: rejects approved_by set with approved_at null", () => {
+    const result = BlockSchema.safeParse(block({ status: "live", approved_by: "u_maya", approved_at: null }));
+    expect(result.success).toBe(false);
+  });
+
+  it("R10: rejects approved_at set with approved_by null", () => {
+    const result = BlockSchema.safeParse(
+      block({ status: "live", approved_by: null, approved_at: "2026-11-16T08:00:00+08:00" }),
+    );
+    expect(result.success).toBe(false);
+  });
+
+  it("R10: rejects approved_at set with approved_by null even when the block is not live", () => {
+    const result = BlockSchema.safeParse(
+      block({ status: "in_review", approved_by: null, approved_at: "2026-11-16T08:00:00+08:00" }),
+    );
+    expect(result.success).toBe(false);
+  });
+
+  it("R10: accepts approved_by and approved_at both null", () => {
+    const result = BlockSchema.safeParse(block({ status: "in_review", approved_by: null, approved_at: null }));
+    expect(result.success).toBe(true);
+  });
+
+  it("R10: accepts approved_by and approved_at both set", () => {
+    const result = BlockSchema.safeParse(
+      block({ status: "live", approved_by: "u_maya", approved_at: "2026-11-16T08:00:00+08:00" }),
+    );
+    expect(result.success).toBe(true);
+  });
+});
