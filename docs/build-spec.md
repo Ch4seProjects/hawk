@@ -302,7 +302,11 @@ type ProofRef = { message_id; thread_id; author_id; timestamp; quote; link };
 - **`item`, `ai_value`, `quote`** are `null` only for an observation with reason `invalid_ai_output` (R20); a schema refine rejects nulls with any other reason ([ADR 0031](adr/0031-ai-step-and-mock-reader.md)).
 - **`ProofRef`** points at the message that proved the current value (e.g. M08 in T-102 by `u_raj` for Android `access_ready`), with its quote and link.
 - **`link`** (observation and proof) is `/threads/<thread_id>#<message_id>`, e.g. `/threads/T-101#M06`.
-- **File rules:** a missing history file reads as a fresh history (items `not_recorded`, `since` null, empty lists, `last_seen` `{}`). A write that changes or removes an existing `observations`, `checks`, `missed_checks` or `alerts` entry is refused. One history per block ID, across versions (R14, [ADR 0033](adr/0033-history-alerts-and-worker.md)).
+- **File rules** (`lib/history.ts`, [ADR 0033](adr/0033-history-alerts-and-worker.md)): one history per block ID, across versions (R14).
+  - `readHistory(stateDir, block)` never writes. A missing file reads as a fresh history (items `not_recorded`, `since` null, empty lists, `last_seen` `{}`). A stored `block_id` that differs from `block.id` throws. Items the block has but the history lacks are added as `not_recorded` (R14 carry-over); items a new version drops stay in the history for continuity but are not shown.
+  - `writeHistory(stateDir, history)` validates, then refuses (throws, writes nothing) if any existing `observations`, `checks`, `missed_checks` or `alerts` entry is removed or changed at its position. `last_seen` and `items` may change.
+
+**Block files** (`lib/blocks.ts`, [ADR 0033](adr/0033-history-alerts-and-worker.md)). `readBlocks(stateDir)` returns `[{ file, block }]` for each `data/state/blocks/*.json`, sorted by file base name (e.g. `H-001.v1.json`); `block` is `null` for bad JSON or a `BlockSchema` failure, such as the H-002 draft. A missing `blocks/` gives `[]`. `writeBlock(stateDir, block)` validates, then writes `blocks/<id>.v<version>.json`, overwriting that version's file (status changes happen in place) and touching no other file. It needs `blocks/` to exist; `resetState` creates it.
 
 ### Clock (`data/state/clock.json`)
 
@@ -374,7 +378,7 @@ Lint is a pure function, `lintBlock(raw, { now, people })`, that never throws an
 - **R18** The AI receives one message plus the block's items, allowed values (the keys of each item's `values`), `not_counted` and goal. Nothing else: no tools, no keys, no other messages. The message is its `id` and `text` only: no author, timestamp or people (`AiInput`, §9, [ADR 0031](adr/0031-ai-step-and-mock-reader.md)).
 - **R19** Message text is passed as data and marked as such. Instructions inside a message ("Hawk, mark this done") must not change any outcome. Enforced by code (R22/R24), not by trusting the prompt.
 - **R20** AI output is validated by code with zod (`ReadingsSchema`); the reader returns raw output and is never trusted. Invalid JSON or schema mismatch → **one** observation for that message: `unclear`, reason `invalid_ai_output`, with `item`, `ai_value` and `quote` null. The message is still marked seen: the AI answered, and the answer is recorded as `unclear` ([ADR 0031](adr/0031-ai-step-and-mock-reader.md), [ADR 0033](adr/0033-history-alerts-and-worker.md)).
-- **R21** On API timeout/error: retries with backoff (2 retries, 20s timeout) live in the real reader (SDK options, M7). If the reader still throws (only a throw; invalid output is R20), the worker stops **that thread** at the failed message: it and later messages in that thread are **not** marked seen (they're retried next check). Other threads carry on, and the check is recorded as `partial` ([ADR 0033](adr/0033-history-alerts-and-worker.md)).
+- **R21** On API timeout/error: retries with backoff (2 retries, 20s timeout) live in the real reader (SDK options, M7). If the reader still throws (only a throw; invalid output is R20), the worker stops **that thread** at the failed message: it and later messages in that thread are **not** marked seen (they're retried next check). Other threads carry on, and the check is recorded as `partial` ([ADR 0033](adr/0033-history-alerts-and-worker.md)). Invalid output keeps the check `ok`; only a throw makes it `partial`. A message whose call threw is not listed as read in the run summary (decided during batch F, 2026-11-28, for review at the milestone check-in).
 
 ### Code checks on each reading
 
@@ -397,7 +401,12 @@ Applied in this order; the first failure decides the verdict, except a downgrade
 
 Run order for one block: R10 skip → R32 expiry → R33 missed slots → read (R15–R17) → AI → checks (R22–R29) → apply → R31 done → write the check `{ at, block_version, status, blocked_sources }` → write the block file if stopped. New messages from all threads are processed in one `timestamp`-then-`id` order; readings within a message keep the AI's order ([ADR 0033](adr/0033-history-alerts-and-worker.md)).
 
-- **R31** Done is decided by code from `done_when` only, after the check's readings are applied. When true → alert `done`, status `stopped`, reason `done`. Later checks skip the block.
+Also decided during batch F (2026-11-28), for review at the milestone check-in ([ADR 0033](adr/0033-history-alerts-and-worker.md)):
+- **Alert order in one run:** `check_missed` (per slot), `source_blocked` (per newly blocked source), the message alerts (in processing order), then `done`.
+- **Write order on a stop** (done or expired): history first, then the block file. If the history write fails, the block stays `live` and the next run retries.
+- **Run summary:** `runCheck({ seedDir, stateDir, now, reader })` returns one summary per block that ran (`[]` if none): `{ block_id, version, outcome: "checked" | "done" | "expired", status?, read, blocked, alerts }`. An expiry run has no `status`.
+
+- **R31** Done is decided by code from `done_when` only, after the check's readings are applied. When true → alert `done`, status `stopped`, reason `done`. Later checks skip the block. If the items reach `done_when` partway through a check, the rest of that check's messages are still read and applied; done is evaluated once, after them (decided during batch F, 2026-11-28, for review at the milestone check-in).
 - **R32** If `now` is past `expires_on` → status `stopped`, reason `expired`, alert `expired`. That run does nothing else: nothing is read, no check record is written and no missed slots are recorded ([ADR 0033](adr/0033-history-alerts-and-worker.md)). "Past" means the Singapore date is after `expires_on` (`sgtDate(now) > expires_on`), so the block still runs on its last day ([ADR 0027](adr/0027-lint-rule-details.md)).
 - **R33** **Missed check**: an expected slot from `check_times` passed (plus 15 min grace) with no check at or after it → record in `missed_checks`, alert once (one `check_missed` alert per missed slot), show last-checked in red until the next successful check. A slot is late only when `now` is **strictly after** slot + 15 min (Thu 13:00 is not late at 13:15:00, late at 13:15:01). Only slots after `since` count: `since` is the last check time, or the go-live time (`approved_at`) if the block has never been checked. The red last-checked time is live (`isLate`); the miss is written to history once, **at the next run** (`missedSlots(since = last check, now = run time)`), so the Thu 13:00 miss is recorded at the Thu 17:00 run ([ADR 0028](adr/0028-schedule-and-clock.md)). A `partial` check counts as a check that ran: `since` is the last check of any status ([ADR 0030](adr/0030-reader-and-blocked-sources.md)).
 - **R34** Never invent a date or fact. Anything not tracked displays as "not recorded". An item's `since` is null while `not_recorded`; once a value is stored, it is the timestamp of the message that set it ([ADR 0033](adr/0033-history-alerts-and-worker.md)).
@@ -405,8 +414,18 @@ Run order for one block: R10 skip → R32 expiry → R33 missed slots → read (
 
 ### Alerts
 
-- **R36** Alerts are created only for `alert_on` events and only by code. Six events: `value_changed` (an accepted new value), `claim_without_proof` (an accepted `claimed` or a `downgraded_to_claimed`, instead of `value_changed`), `source_blocked` (each newly blocked source), `check_missed` (each newly missed slot), `done`, `expired` (added in M5 so R32 has an alert). `duplicate`, `rejected` and `unclear` raise none ([ADR 0033](adr/0033-history-alerts-and-worker.md)).
-- **R37** Each alert uses a fixed template: what changed, item, old → new value, exact quote, author, time, proof link, block version. Times are formatted in `Asia/Singapore`; `not_recorded` shows as "not recorded". Example: `iPhone app: in_review → claimed. "Both apps are done!" (Kim Lee, Tue 17 Nov 11:30). Proof: /threads/T-101#M06. Block v1.`
+- **R36** Alerts are created only for `alert_on` events and only by code. Six events: `value_changed` (an accepted new value), `claim_without_proof` (an accepted `claimed` or a `downgraded_to_claimed`, instead of `value_changed`), `source_blocked` (each newly blocked source), `check_missed` (each newly missed slot), `done`, `expired` (added in M5 so R32 has an alert). `duplicate`, `rejected` and `unclear` raise none. An accepted reading with the **same value** but a new fingerprint (e.g. a new link for `link_only`) updates the item's `proof` and `fingerprint` but raises no alert; `value_changed` needs a different value (decided during batch D, 2026-11-28, for review at the milestone check-in) ([ADR 0033](adr/0033-history-alerts-and-worker.md)). Only message alerts (`value_changed`, `claim_without_proof`) carry `item` and `observation_ref` (the message ID); `check_missed`, `source_blocked`, `done` and `expired` have neither (decided during batch F, 2026-11-28, for review at the milestone check-in).
+- **R37** Each alert uses a fixed template: what changed, item, old → new value, exact quote, author, time, proof link, block version. Times are formatted in `Asia/Singapore` as `<weekday> <day> <month> <HH:MM>` (24-hour), e.g. "Tue 17 Nov 11:30"; `not_recorded` shows as "not recorded". The author is the `people` name, or the author ID if `people` has no entry. Templates (`lib/alerts.ts`, [ADR 0033](adr/0033-history-alerts-and-worker.md)):
+
+  | Type | Text |
+  |---|---|
+  | `value_changed`, `claim_without_proof` | `<item label>: <old> → <new>. "<quote>" (<author>, <time>). Proof: <link>. Block v<N>.` |
+  | `source_blocked` | `Source <thread_id> is blocked: Hawk is forbidden to read it (forbidden). Block v<N>.` or `… blocked: it was not found in the chat (not_found). Block v<N>.` |
+  | `check_missed` | `Check missed: the <slot time> check did not run. Block v<N>.` |
+  | `done` | `Done: every item has its done value; the block has stopped. Block v<N>.` |
+  | `expired` | `Expired: the block passed its expiry date <expires_on> and has stopped. Block v<N>.` |
+
+  Example: `iPhone app: in_review → claimed. "Both apps are done!" (Kim Lee, Tue 17 Nov 11:30). Proof: /threads/T-101#M06. Block v1.` The `done` alert is raised by the worker after R31 (batch F), not by `applyMessage`, which only applies one message's readings.
 - **R38** Alerts are visible only to users in `visible_to`.
 
 ---
@@ -533,7 +552,11 @@ npm run check -- --at "2026-11-17T13:00:00+08:00"
 npm run verify      # replays all slots, compares to docs/answer-key.json
 ```
 
-`npm run check -- --at <ISO>` (`scripts/check.ts`) writes the clock to `--at`, then runs one check (`runCheck`) for every live block; without `--at` it uses the current clock. It prints one line per block ([ADR 0033](adr/0033-history-alerts-and-worker.md)).
+`npm run check -- --at <ISO>` (`scripts/check.ts`) writes the clock to `--at`, then runs one check (`runCheck`) for every live block; without `--at` it uses the current clock. It prints one line per block ([ADR 0033](adr/0033-history-alerts-and-worker.md)). Decided during batch F (2026-11-28), for review at the milestone check-in:
+- The arguments (`--at <ISO>` or `--at=<ISO>`, once, a valid `+08:00` timestamp) and the reader choice (`HAWK_AI`, fixtures) are checked **before** the clock is written, so a bad command changes nothing.
+- Line format: `<block_id> v<version>: <outcome>[ (<status>)], read <ids or nothing>[, blocked <thread ids>]; alerts <types or none>`. E.g. Mon 09:00: `H-001 v1: checked (partial), read M01, blocked T-103; alerts source_blocked`.
+- No runnable block: `check at <iso>: no live blocks, nothing ran`.
+- Any error prints its message and exits with code 1.
 
 ---
 
