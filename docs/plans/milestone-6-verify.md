@@ -1,6 +1,6 @@
 # Milestone 6: Versions, approval and verify, plan
 
-Status: **done 2026-11-28** (approved 2026-11-28; merge-reviewer PASS; check-in 2026-11-28)
+Status: **done 2026-11-28** (approved 2026-11-28; merge-reviewer PASS; check-in 2026-11-28; merged to `main` with `--no-ff`, merge commit ab7d8e3, 2026-11-28)
 Date: 2026-11-28
 Branch: `feat/m6-verify`
 Source of truth: [`docs/build-spec.md`](../build-spec.md) §14 Milestone 6
