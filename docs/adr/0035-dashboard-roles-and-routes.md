@@ -36,6 +36,20 @@ Milestone 8 makes all seven demo moments clickable at `http://localhost:3000`. T
 - **Time format:** every UI time uses the R37 format, e.g. "Tue 17 Nov 13:00" (no comma), in `Asia/Singapore`.
 - **Scope:** the thread viewer moves from §2 "Stretch" into scope. §2 item 7 and the §5 diagram name the coordinator-only Drafts section next to the three lists.
 
+### Decided during batch B (for review at the milestone check-in)
+
+- **API:** `buildDashboard(input: { blocks: { file, block, raw }[]; histories; people; now; viewerId; demo }): DashboardView` in `lib/dashboard.ts`. It is pure. Every time it returns is a +08:00 ISO string. `LATEST_ALERTS = 5`.
+- **Card version:** one card per block id, built from the highest `live` version; else the highest `stopped`; else the highest `in_review`. `draft` and `paused` versions never make a card. **Known gap:** nothing in this build sets `paused`, and the spec doesn't say how a paused block shows.
+- **Waiting and approve** come from the highest `in_review` version, including v1 before its first approval. A stopped card can still carry them, but it stays in Stopped.
+- **Stopped cards** are never late, stuck or given a blocked badge. Late and stuck are computed only for `live` cards with `approved_at`.
+- **Blocked badges** come from the last check's `blocked_sources`, kept only if the card's version still lists the source. So v2 drops T-103 and the badge goes at Wed 13:00, right after approval (R17). Badge order: blocked, then waiting.
+- **Last check** is the latest by `at`, across all versions. **Last change** (for stuck) is the latest item `since`, including items a newer version dropped; else `approved_at`. This is the same rule `lib/verify.ts` uses.
+- **What changed** is the latest `accepted` or `downgraded_to_claimed` observation whose stored value differs from the item's previous value, among the items the card shows. `from` and `to` show `not_recorded` as "not recorded". **Last proven** for a `claimed` item is its latest stored value that wasn't `claimed`, from those same observations; else "not recorded".
+- **Item proof** comes from the item's stored proof: quote, author name, time, link. It is left out for `claimed` items (they get "no proof") and when there is no proof.
+- **Alerts:** R38 uses the card version's `visible_to`. A history alert has no version field, so the version is derived: through `observation_ref` to that observation's `block_version` (preferring the observation for the same item); else the check at the same `at`; else the trailing "Block vN." of the R37 text; else null. Newest first; ties keep history order.
+- **Order:** cards are sorted by block id within each list. Drafts take id and version from the raw JSON (falling back to the file name, e.g. `H-002.v1.json`), title null if missing, sorted by id then version. Their reasons are `lintBlock(raw, { now, people })`. Coordinator only.
+- **Unknown viewer:** `buildDashboard` throws on a viewer not in `people`. The "unknown means Maya" fallback lives in the cookie layer (`viewerFrom`, batch C).
+
 ## Alternatives considered
 
 - **`request` as the card title:** it is the manager's exact words, stored once and never edited (R12), so the coordinator could not give the card a short label of their own.

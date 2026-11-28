@@ -585,13 +585,13 @@ npm run verify      # replays all slots, compares to docs/answer-key.json
 
 ### Dashboard (single page)
 
-The dashboard is built from a pure view-model, `buildDashboard` in `lib/dashboard.ts`; the page only renders it. Behaviour is in [ADR 0035](adr/0035-dashboard-roles-and-routes.md), the look in [ADR 0036](adr/0036-design-direction.md).
+The dashboard is built from a pure view-model, `buildDashboard` in `lib/dashboard.ts`; the page only renders it. It takes `now` and returns every time as a +08:00 ISO string. It throws on a viewer not in `people`; the "no cookie means Maya" fallback is in the cookie layer (decided during batch B; for review at the milestone check-in). Behaviour is in [ADR 0035](adr/0035-dashboard-roles-and-routes.md), the look in [ADR 0036](adr/0036-design-direction.md).
 
 **Times:** every time on screen uses the R37 format, e.g. "Tue 17 Nov 13:00" (no comma), formatted in `Asia/Singapore` (decided while writing batch A; for review at the milestone check-in).
 
 **Header:** "Hawk" · "Viewing as" role switcher (§3) · simulated time · dev panel (demo only) · coordinator-only "New watcher" (stretch).
 
-**Latest alerts:** near the top, the newest 5 alerts the viewer may see (R38). An alert is the message Hawk would send the watcher (R36–R37 text). The full list is on the history page.
+**Latest alerts:** near the top, the newest 5 alerts the viewer may see (R38). An alert is the message Hawk would send the watcher (R36–R37 text). The full list is on the history page. R38 checks the card version's `visible_to`. Each alert shows its block version, derived from its observation, else the check at the same time, else the text's "Block vN." Newest first; ties keep history order (decided during batch B; for review at the milestone check-in).
 
 **Toasts:** after a button runs, each new alert it created that the viewer may see (R38) shows as a toast in the bottom-right, one per alert, each dismissable.
 
@@ -606,16 +606,20 @@ The dashboard is built from a pure view-model, `buildDashboard` in `lib/dashboar
 
 Each section shows its name, a count and a one-line empty state.
 
+One card per block id, built from the highest `live` version, else the highest `stopped`, else the highest `in_review` (v1 before its first approval sits in Needs attention). Cards are sorted by block id within each list; drafts by id, then version. A stopped card stays in Stopped even with a waiting version, and is never late, stuck or blocked. Known gap: `paused` is never set in this build and has no list (decided during batch B; for review at the milestone check-in; [ADR 0035](adr/0035-dashboard-roles-and-routes.md)).
+
 **Card contents (required):**
 
 - Block id, **title** (the block's `title` field, e.g. "Mobile apps test readiness"), **block version** and status
 - **State of each item** (iPhone / Android), as a pill; `not_recorded` shown as "not recorded"
-- **What changed** most recently: old → new value. Taken from history: the latest observation that changed the item's stored value, with its quote, author, time and link
-- **Proof**: exact quote, author name, time, **proof link** to the message. No proof → no proof line (R34)
+- **What changed** most recently: old → new value. Taken from history: the latest observation that changed the item's stored value, with its quote, author, time and link. Only `accepted` and `downgraded_to_claimed` observations count, and only for items the card shows
+- **Proof**: exact quote, author name, time, **proof link** to the message, from the item's stored proof. No proof → no proof line (R34)
 - For `claimed`: "no proof" plus last proven value: the item's latest stored value that wasn't `claimed`, or "not recorded". At Tue 13:00: iPhone `in_review`, Android `link_only`
-- **Last checked** time; **red when late** (R33)
-- "No change for N days" when stuck
-- Badges: "Source T-103 blocked", "v2 waiting for approval"
+- **Last checked** time (the latest check across versions); **red when late** (R33). Late is computed only for a live, approved card
+- "No change for N days" when stuck. Last change is the latest item `since` (items a newer version dropped included), else `approved_at`, as in `lib/verify.ts`
+- Badges, blocked first, then waiting: "Source T-103 blocked", "v2 waiting for approval". A blocked badge comes from the last check's `blocked_sources` and only while the card's version still lists that source, so it goes at Wed 13:00 once v2 is approved (R17). The waiting badge and the approve button name the highest `in_review` version
+
+(Card details decided during batch B; for review at the milestone check-in; [ADR 0035](adr/0035-dashboard-roles-and-routes.md).)
 
 **Role-based actions on a card:**
 
