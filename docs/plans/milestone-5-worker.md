@@ -1,6 +1,6 @@
 # Milestone 5: Code checks, history and worker (mock AI), plan
 
-Status: **approved 2026-11-28**
+Status: **done 2026-11-28** (approved 2026-11-28; merge-reviewer PASS; merged to `main` with `--no-ff`)
 Date: 2026-11-28
 Branch: `feat/m5-worker`
 Source of truth: [`docs/build-spec.md`](../build-spec.md) §14 Milestone 5
