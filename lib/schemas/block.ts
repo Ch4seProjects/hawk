@@ -60,27 +60,36 @@ export const CheckTimesSchema = z.strictObject({
 });
 export type CheckTimes = z.infer<typeof CheckTimesSchema>;
 
-/** Spec §7 Block; every field is required (nullable ones may be null). */
-export const BlockSchema = z.strictObject({
-  id: Id,
-  version: z.number().int().positive(),
-  request: z.string().min(1),
-  requested_by: Id,
-  status: BlockStatusSchema,
-  approved_by: Id.nullable(),
-  approved_at: SgtTimestamp.nullable(),
-  visible_to: z.array(Id),
-  goal: z.string().min(1),
-  not_counted: z.array(z.string().min(1)),
-  sources: z.array(z.string().min(1)),
-  people_who_count: z.array(Id),
-  items: z.record(Id, ItemSchema),
-  done_when: DoneWhenSchema,
-  alert_on: z.array(AlertTypeSchema),
-  check_times: CheckTimesSchema,
-  stuck_after_days: z.number().int().nonnegative(),
-  stop_when: z.literal("done_or_expired"),
-  expires_on: IsoDate,
-  stop_reason: StopReasonSchema.nullable(),
-});
+/**
+ * Spec §7 Block; every field is required (nullable ones may be null).
+ * `approved_by` and `approved_at` are both null or both set, so an approved
+ * block always has a go-live time (R10, R33; ADR 0034).
+ */
+export const BlockSchema = z
+  .strictObject({
+    id: Id,
+    version: z.number().int().positive(),
+    request: z.string().min(1),
+    requested_by: Id,
+    status: BlockStatusSchema,
+    approved_by: Id.nullable(),
+    approved_at: SgtTimestamp.nullable(),
+    visible_to: z.array(Id),
+    goal: z.string().min(1),
+    not_counted: z.array(z.string().min(1)),
+    sources: z.array(z.string().min(1)),
+    people_who_count: z.array(Id),
+    items: z.record(Id, ItemSchema),
+    done_when: DoneWhenSchema,
+    alert_on: z.array(AlertTypeSchema),
+    check_times: CheckTimesSchema,
+    stuck_after_days: z.number().int().nonnegative(),
+    stop_when: z.literal("done_or_expired"),
+    expires_on: IsoDate,
+    stop_reason: StopReasonSchema.nullable(),
+  })
+  .refine((block) => (block.approved_by === null) === (block.approved_at === null), {
+    message: "`approved_by` and `approved_at` must be both null or both set.",
+    path: ["approved_at"],
+  });
 export type Block = z.infer<typeof BlockSchema>;

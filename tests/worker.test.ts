@@ -644,3 +644,62 @@ describe("runCheck: R32 expiry", () => {
     expect(stateBlock(stateDir).stop_reason).toBe("expired");
   });
 });
+
+// --- R13: highest live version per block ID (milestone 6, ADR 0034) ------------
+
+describe("runCheck: R13 only the highest live version of a block runs", () => {
+  /** Every summary for `blockId`, in order. */
+  const summariesFor = (summaries: CheckSummary[], blockId = "H-001"): CheckSummary[] =>
+    summaries.filter((s) => s.block_id === blockId);
+
+  /** H-001 v1 approved by Maya at Mon 08:00, as setupState writes it. */
+  const liveV1 = (): Block => ({ ...seedH001(), status: "live", approved_by: "u_maya", approved_at: APPROVED_AT });
+
+  it("R13: with two live versions in state (written directly), the worker runs only the highest", async () => {
+    const stateDir = setupState();
+    writeBlock(stateDir, { ...stateBlock(stateDir), version: 2, sources: ["T-101", "T-102"] });
+    const reader = recording();
+
+    const h001 = summariesFor(await run(stateDir, MON[0]!, reader));
+
+    expect(h001).toHaveLength(1);
+    expect(h001[0]?.version).toBe(2);
+    expect(h001[0]?.blocked).toEqual([]);
+    expect(new Set(reader.calls).size).toBe(reader.calls.length);
+    expect(loadHistory(stateDir).checks.map((c) => c.block_version)).toEqual([2]);
+  });
+
+  it("R13: the highest live version is by number, not file name (v10 runs, not v9)", async () => {
+    const stateDir = resetOnly();
+    const v1 = liveV1();
+    writeBlock(stateDir, { ...v1, version: 9 });
+    writeBlock(stateDir, { ...v1, version: 10, sources: ["T-101", "T-102"] });
+
+    const h001 = summariesFor(await run(stateDir, MON[0]!));
+
+    expect(h001).toHaveLength(1);
+    expect(h001[0]?.version).toBe(10);
+  });
+
+  it("R13: a higher version that is not live does not stop the live one from running", async () => {
+    const stateDir = setupState();
+    writeBlock(stateDir, { ...stateBlock(stateDir), version: 2, status: "paused" });
+
+    const h001 = summariesFor(await run(stateDir, MON[0]!));
+
+    expect(h001).toHaveLength(1);
+    expect(h001[0]?.version).toBe(1);
+  });
+
+  it("R13: the highest-live rule is per block ID; another block's live version still runs", async () => {
+    const stateDir = setupState();
+    const v1 = stateBlock(stateDir);
+    writeBlock(stateDir, { ...v1, version: 2 });
+    writeBlock(stateDir, { ...v1, id: "H-003", sources: ["T-101"] });
+
+    const summaries = await run(stateDir, MON[0]!);
+
+    expect(summariesFor(summaries, "H-001").map((s) => s.version)).toEqual([2]);
+    expect(summariesFor(summaries, "H-003").map((s) => s.version)).toEqual([1]);
+  });
+});

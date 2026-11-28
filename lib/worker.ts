@@ -21,7 +21,7 @@ import {
 } from "@/lib/schemas";
 import { sgtDate, toSgtIso } from "@/lib/sgt";
 
-// The worker (spec §5, §8 R10, R17, R20, R21, R31–R33; ADR 0030, 0031, 0033).
+// The worker (spec §5, §8 R10, R13, R17, R20, R21, R31–R33; ADR 0030, 0031, 0033).
 // One call runs one check for every live, approved block. The AI only reads;
 // every verdict, state, alert and stop is decided here and in `lib/apply.ts`.
 // Time comes in as `now` (ADR 0009). Run order per block: R10 skip → R32
@@ -59,6 +59,20 @@ export function loadPeople(seedDir: string): Person[] {
 /** R10: only a `live` block with `approved_by` set runs. */
 function isRunnable(block: Block): boolean {
   return block.status === "live" && block.approved_by !== null;
+}
+
+/**
+ * R13: the highest-numbered runnable version of each block ID (by `version`,
+ * not file name), in the order those files were listed. Lower live versions
+ * are skipped and left as they are.
+ */
+function highestPerBlock(blocks: Block[]): Block[] {
+  const highest = new Map<string, Block>();
+  for (const block of blocks) {
+    const current = highest.get(block.id);
+    if (current === undefined || block.version > current.version) highest.set(block.id, block);
+  }
+  return blocks.filter((block) => highest.get(block.id) === block);
 }
 
 /** A system alert (not tied to a message), kept only if its type is in `alert_on` (R36). */
@@ -189,14 +203,17 @@ async function checkBlock(ctx: Context, block: Block): Promise<CheckSummary> {
 
 /**
  * Runs one check at `now` for every block in `<stateDir>/blocks` that is
- * `live` with `approved_by` set (R10), in file-name order, and writes each
+ * `live` with `approved_by` set (R10), only the highest such version per block
+ * ID (R13), in file-name order, and writes each
  * one's history (and its block file if it stopped). Seed files are only read.
  * Returns one summary per block that ran; `[]` if none did.
  */
 export async function runCheck({ seedDir, stateDir, now, reader }: RunCheckOptions): Promise<CheckSummary[]> {
-  const blocks = readBlocks(stateDir)
-    .map((entry) => entry.block)
-    .filter((block): block is Block => block !== null && isRunnable(block));
+  const blocks = highestPerBlock(
+    readBlocks(stateDir)
+      .map((entry) => entry.block)
+      .filter((block): block is Block => block !== null && isRunnable(block)),
+  );
   if (blocks.length === 0) return [];
 
   const ctx: Context = { stateDir, chat: loadChat(seedDir), people: loadPeople(seedDir), now, reader };

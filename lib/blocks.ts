@@ -49,6 +49,49 @@ export function readBlocks(stateDir: string): BlockEntry[] {
  */
 export function writeBlock(stateDir: string, block: Block): void {
   const valid = BlockSchema.parse(block);
-  const file = path.join(stateDir, BLOCKS_DIR, `${valid.id}.v${valid.version}.json`);
+  const file = blockPath(stateDir, valid.id, valid.version);
   fs.writeFileSync(file, `${JSON.stringify(valid, null, 2)}\n`);
+}
+
+/** `<stateDir>/blocks/<id>.v<version>.json`, the name `writeBlock` uses. */
+function blockPath(stateDir: string, id: string, version: number): string {
+  return path.join(stateDir, BLOCKS_DIR, `${id}.v${version}.json`);
+}
+
+const VERSION_NUMBER = /^[1-9]\d*$/;
+
+/**
+ * The version numbers of block `id` in state, ascending, read from the
+ * `<id>.v<N>.json` file names (so a file that fails the schema still counts).
+ * A missing folder or unknown id gives `[]`. Never writes.
+ */
+export function blockVersions(stateDir: string, id: string): number[] {
+  const dir = path.join(stateDir, BLOCKS_DIR);
+  if (!fs.existsSync(dir)) return [];
+  const prefix = `${id}.v`;
+  const suffix = ".json";
+  return fs
+    .readdirSync(dir, { withFileTypes: true })
+    .filter((entry) => entry.isFile() && entry.name.startsWith(prefix) && entry.name.endsWith(suffix))
+    .map((entry) => entry.name.slice(prefix.length, -suffix.length))
+    .filter((number) => VERSION_NUMBER.test(number))
+    .map(Number)
+    .sort((a, b) => a - b);
+}
+
+/**
+ * The raw JSON of `blocks/<id>.v<version>.json`, unvalidated (lint reads raw,
+ * ADR 0023); `undefined` if the file does not exist. Throws if it is not
+ * valid JSON. Never writes.
+ */
+export function readRawBlock(stateDir: string, id: string, version: number): unknown {
+  const file = blockPath(stateDir, id, version);
+  if (!fs.existsSync(file)) return undefined;
+  const text = fs.readFileSync(file, "utf8");
+  try {
+    const json: unknown = JSON.parse(text);
+    return json;
+  } catch (error) {
+    throw new Error(`Block file ${path.basename(file)} is not valid JSON.`, { cause: error });
+  }
 }
