@@ -2,7 +2,7 @@
 
 - **Status:** Accepted
 - **Date:** 2026-11-28
-- **Spec:** §2 (Scope), §3 (UI decision), §5 (diagram), §7 (Block, Folder layout), §10 (Dev panel), §11 (UI spec), §16
+- **Spec:** §2 (Scope), §3 (UI decision), §5 (diagram), §6 (Environment variables), §7 (Block, Folder layout), §10 (Dev panel), §11 (UI spec), §16
 
 ## Context
 
@@ -50,6 +50,34 @@ Milestone 8 makes all seven demo moments clickable at `http://localhost:3000`. T
 - **Order:** cards are sorted by block id within each list. Drafts take id and version from the raw JSON (falling back to the file name, e.g. `H-002.v1.json`), title null if missing, sorted by id then version. Their reasons are `lintBlock(raw, { now, people })`. Coordinator only.
 - **Unknown viewer:** `buildDashboard` throws on a viewer not in `people`. The "unknown means Maya" fallback lives in the cookie layer (`viewerFrom`, batch C).
 
+### Decided during batch C (for review at the milestone check-in)
+
+- **No live block:** Run next, Skip and Run until refuse with "no live block" and change nothing. Before v1 is approved, moving the clock would push the Mon 09:00 moment to 13:00. After done, there is nothing left to run.
+- **Next slot:** the earliest `nextSlot(check_times, clock)` across live blocks, strictly after the clock. From Mon 10:00 it is Mon 13:00.
+- **Run until:** runs every slot <= until and leaves the clock at the last slot run, not at until (until Tue 16:00 stops at Tue 13:00). If until is before the next slot, it runs nothing. When the block finishes, it stops quietly (done at Mon 23 13:00).
+- **Skip:** clock to the next slot + 30 min (Mon 09:30). It writes only the clock.
+- **Reset:** the seed is restored and the clock is set to `SIM_START`.
+- **Step result:** each step returns `{ now, ran, newAlerts }`. `newAlerts` holds only the alerts this step appended, in history order, kept only if the viewer is in the block's `visible_to` (R38). These feed the toasts.
+- **`upcomingSlots`** (the Run until select): slots strictly after the clock, 15 by default (one week of H-001 slots, Mon 09:00 to Fri 17:00). Empty when nothing is live.
+- **API:** `POST /api/dev/step { action: "run" | "skip" | "until", until? }` and `POST /api/dev/reset`.
+  - 404 unless `HAWK_DEMO` is exactly `"true"`, read on each request (`TRUE` and `1` are 404).
+  - 400 for an unknown or missing action, a missing or invalid `until` (it must be a `+08:00` timestamp), or a body that isn't JSON.
+  - 409 `{ error }` for a refused step; 200 with the step JSON.
+  - The viewer comes from the `hawk_viewer` cookie.
+- **New env vars:** `HAWK_STATE_DIR` (default `data/state`) and `HAWK_SEED_DIR` (default `data/seed`), resolved from the working directory. They are mainly for tests; the app uses the defaults.
+- **`saveEdit`:** coordinator only. It refuses JSON that doesn't parse and an `id` that isn't the block being edited. `proposeVersion` errors (wrong version, request changed, missing title) come back as `ok: false` with their message. Lint reasons are returned even when lint fails. Nothing is written on a refusal. Order: role, JSON parse, id check, `proposeVersion`, then lint on the raw draft.
+- **`approve`:** manager only, checked before `approveVersion` (which checks again). `approveVersion` errors (lint fails, no such version, not in review) come back as `ok: false`. Nothing is written on a refusal.
+- **`viewerFrom`:** only people with `uses_hawk: true` count. Anything else (no cookie, empty, `u_raj`, `u_kim`, garbage) means Maya. It throws if `people` has no `u_maya`. `VIEWER_COOKIE = "hawk_viewer"` and `DEFAULT_VIEWER_ID = "u_maya"` are in `lib/actions.ts`.
+- **`loadWednesdayEdit`:** reads the highest `<seed>/versions/<id>.v<N>.json` (for H-001, `H-001.v2.json`) and returns it as pretty JSON. It throws for a block without one (H-002). No schema check: it is a draft, and saving checks it.
+- **`lib/app-env.ts` (new):** `appDirs(env, cwd)` gives the seed and state folders from `HAWK_SEED_DIR` and `HAWK_STATE_DIR` (an empty value counts as unset). `isDemo(env)` is `HAWK_DEMO === "true"`. `appReader(env, cwd)` is `selectReader` with `fixtures/readings.json`. `appDevContext(env, cwd, viewerCookie)` builds a `DevContext`. The routes use it now; the batch D Server Actions will too.
+- **One "live" rule:** `liveBlocks(stateDir)` is taken out of `runCheck` and exported from `lib/worker.ts`. The dev panel and the worker use the same function.
+- **Refusals:** "no live block" is a `NoLiveBlockError` (a subclass of `Error`). The step route turns only that into 409; any other error is not caught and becomes a 500.
+- **R38 for steps:** alerts are kept by the `visible_to` of the version that ran, read before the run, per block. `runUntil` does this per slot, so a version approved mid-way uses its own `visible_to`.
+- **Clock on a failed run:** the clock is written to the slot before `runCheck`, as `npm run check` does. A run that throws leaves the clock moved.
+- **Strict step body:** extra keys give 400 (`{ action: "run", until }` too). `until` is allowed only with `"until"` and must be a `+08:00` timestamp.
+- **No reader for reset:** `reset` and `upcomingSlots` need no reader or viewer, so the reset route works under `HAWK_AI=real` without fixtures or a key.
+- **Cookie in routes:** the routes read `hawk_viewer` from the `Cookie` header (`cookieValue` in `lib/actions.ts`), because Next's `cookies()` throws outside a Next request, e.g. in the route tests.
+
 ## Alternatives considered
 
 - **`request` as the card title:** it is the manager's exact words, stored once and never edited (R12), so the coordinator could not give the card a short label of their own.
@@ -61,8 +89,9 @@ Milestone 8 makes all seven demo moments clickable at `http://localhost:3000`. T
 
 ## Consequences
 
-- Spec: §2 (thread viewer in scope; Drafts), §3 (cookie, default Maya), §5 (diagram), §7 (`title`; M8 modules), §10 (Run until, shared `lib/dev.ts`, toasts, time format), §11 (sections, card, alerts, pages, routes, thread viewer, time format), §16 (draft blocks resolved; dry run cut).
+- Spec: §2 (thread viewer in scope; Drafts), §3 (cookie, default Maya), §5 (diagram), §6 (`HAWK_STATE_DIR`, `HAWK_SEED_DIR`, exact `HAWK_DEMO`), §7 (`title`; M8 modules), §10 (Run until, shared `lib/dev.ts`, toasts, time format), §11 (sections, card, alerts, pages, routes, thread viewer, time format), §16 (draft blocks resolved; dry run cut).
 - Seed and schema change in batch T: `BlockSchema` gains `title`; every seed block and the v2 file gain one; test fixtures need one. `npm run verify` must still pass 17/17.
 - `readBlocks` gives `null` for H-002 (it fails `BlockSchema`), so the Drafts section needs the raw file to lint.
 - README (M9) says the switcher stands in for login.
-- Tests: `tests/dashboard.test.ts`, `tests/dashboard.moments.test.ts`, `tests/dev.test.ts`, `tests/actions.test.ts`, `tests/diff.test.ts`, plus title tests in `tests/schemas.block.test.ts` and the seed tests.
+- `.env.example` should list `HAWK_STATE_DIR` and `HAWK_SEED_DIR` (batch C).
+- Tests: `tests/dashboard.test.ts`, `tests/dashboard.moments.test.ts`, `tests/dev.test.ts`, `tests/dev.api.test.ts`, `tests/actions.test.ts`, `tests/diff.test.ts`, plus title tests in `tests/schemas.block.test.ts` and the seed tests.

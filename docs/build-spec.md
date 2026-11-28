@@ -68,7 +68,7 @@ Plus: seed data set, answer key, simulated clock, demo dev panel, thread viewer 
 
 **One shared dashboard. The role only decides which buttons appear.** Both roles see the same truth (cards, states, proof). Role is chosen with a header switcher, "Viewing as: Maya (manager) / Leo (coordinator)", which stands in for real auth and is documented as such in the README.
 
-The switcher sets a `hawk_viewer` cookie (`u_maya` or `u_leo`), which is read on the server. With no cookie, the viewer is **Maya (manager)**. An unknown or invalid value also means Maya (decided while writing batch A; for review at the milestone check-in). Server actions check the role again before they call `proposeVersion` or `approveVersion` ([ADR 0035](adr/0035-dashboard-roles-and-routes.md)).
+The switcher sets a `hawk_viewer` cookie (`u_maya` or `u_leo`), which is read on the server. With no cookie, the viewer is **Maya (manager)**. An unknown or invalid value also means Maya (decided while writing batch A; for review at the milestone check-in). Only people with `uses_hawk: true` count, so `u_raj` or `u_kim` also means Maya (`viewerFrom`, which throws if `people` has no `u_maya`; decided during batch C; for review at the milestone check-in). Server actions check the role again before they call `proposeVersion` or `approveVersion` ([ADR 0035](adr/0035-dashboard-roles-and-routes.md)).
 
 | Action | Manager | Coordinator |
 |---|---|---|
@@ -174,7 +174,9 @@ A block that isn't approved never runs.
 | `HAWK_AI` | `real` or `mock`. Default `mock` (unset or any other value) |
 | `HAWK_LLM_MODEL` | Model for the real reader. Default `claude-sonnet-5-5` |
 | `ANTHROPIC_API_KEY` | Server-side only; never prefixed `NEXT_PUBLIC_`, never committed. Required only when `HAWK_AI=real` (missing key → fail fast with a clear message) |
-| `HAWK_DEMO` | `true` enables dev panel + `/api/dev/*` routes; otherwise they return 404. Docker Compose always sets `true` |
+| `HAWK_DEMO` | Exactly `true` enables dev panel + `/api/dev/*` routes; any other value (`TRUE`, `1`, unset) and they return 404. Read on each request. Docker Compose always sets `true` |
+| `HAWK_STATE_DIR` | State folder for the app and the `/api/dev/*` routes. Default `data/state`, resolved from the working directory. Mainly for tests; the app uses the default ([ADR 0035](adr/0035-dashboard-roles-and-routes.md)) |
+| `HAWK_SEED_DIR` | Seed folder. Default `data/seed`, resolved from the working directory. Mainly for tests; the app uses the default ([ADR 0035](adr/0035-dashboard-roles-and-routes.md)) |
 | `TZ` | `Asia/Singapore` (set in the Docker image and Vitest as a safety net; code does not depend on it) |
 
 All variables are documented in `.env.example`. `.env` is git-ignored and passed to the container with `env_file`.
@@ -338,7 +340,7 @@ data/seed/                people.json, threads.json, messages.json, blocks/, ver
 data/state/               clock.json, blocks/, history/                        (reset copies from seed; git-ignored)
 prompts/                  reader.v1.md
 fixtures/                 mock AI readings: readings.json, adversarial.json
-lib/                      clock (clock.json I/O), sgt (Singapore date helpers), schedule (pure slot, late, stuck), state (reset), lint, reader, blocked, ai/, checks, apply, alerts, history, blocks, worker, versions, verify, dashboard (view-model), diff, dev, actions
+lib/                      clock (clock.json I/O), sgt (Singapore date helpers), schedule (pure slot, late, stuck), state (reset), lint, reader, blocked, ai/, checks, apply, alerts, history, blocks, worker, versions, verify, dashboard (view-model), diff, dev, actions, app-env (env and folders for entry points)
 lib/schemas/              zod schemas: common, chat, block, history, clock, answer-key, reading; index.ts re-exports (import from @/lib/schemas)
 app/                      dashboard page, history page, edit and review pages, thread viewer, components/, actions.ts (Server Actions), api/dev/*
 scripts/                  reset, check, verify (CLI entry points, run with tsx)
@@ -348,7 +350,7 @@ docs/adr/                 template.md, 0001-…md (architecture decision records
 docs/plans/               milestone-N-<slug>.md (one plan per milestone)
 ```
 
-Layout confirmed in Milestone 0: [ADR 0015](adr/0015-folder-layout-and-tooling.md) (amended in Milestone 1 for `lib/schemas/`). No `src/` directory. `lib/sgt.ts` (`sgtDate(now)`, the `YYYY-MM-DD` date in Asia/Singapore) was added in Milestone 2 ([ADR 0027](adr/0027-lint-rule-details.md)). Milestone 3 adds `lib/schedule.ts` (pure, no `fs`), `lib/clock.ts` (`readClock`, `writeClock`; file I/O only) and, in `lib/sgt.ts`, `toSgtIso(date)` plus a Singapore ISO-weekday helper ([ADR 0028](adr/0028-schedule-and-clock.md)). Milestone 4 adds `lib/reader.ts` (`SourceBlockedError`, `loadChat`, `readSources`; read-only) and `lib/blocked.ts` (`blockedSourceChanges`, `checkStatus`; pure) ([ADR 0030](adr/0030-reader-and-blocked-sources.md)). Milestone 5 adds `lib/ai/` (`MessageReader`, `AiInput`, `buildAiInput`, `MockReader`, `selectReader`), `lib/checks.ts` and `lib/apply.ts` (pure), `lib/alerts.ts` (pure templates), `lib/history.ts` and `lib/blocks.ts` (file I/O), `lib/worker.ts` (`runCheck`) and `lib/schemas/reading.ts` ([ADR 0031](adr/0031-ai-step-and-mock-reader.md), [ADR 0032](adr/0032-code-checks-and-verdicts.md), [ADR 0033](adr/0033-history-alerts-and-worker.md)). Milestone 6 adds `lib/versions.ts` (`proposeVersion`, `approveVersion`), `lib/verify.ts` (`replayAnswerKey`, `formatReport`, `runVerifyCli`), `scripts/verify.ts` and `data/seed/versions/` ([ADR 0034](adr/0034-versions-approval-and-verify.md)). Milestone 8 adds `lib/dashboard.ts` (pure view-model, `buildDashboard`), `lib/diff.ts` (pure field diff between two versions), `lib/dev.ts` (dev panel steps on a state folder: `runNext`, `skipNext`, `runUntil`, `reset`) and `lib/actions.ts` (`saveEdit`, `approve`, viewer lookup; role checks before `proposeVersion` / `approveVersion`), plus `app/actions.ts` (Server Actions), `app/components/` and the pages in §11 ([ADR 0035](adr/0035-dashboard-roles-and-routes.md), [ADR 0036](adr/0036-design-direction.md)).
+Layout confirmed in Milestone 0: [ADR 0015](adr/0015-folder-layout-and-tooling.md) (amended in Milestone 1 for `lib/schemas/`). No `src/` directory. `lib/sgt.ts` (`sgtDate(now)`, the `YYYY-MM-DD` date in Asia/Singapore) was added in Milestone 2 ([ADR 0027](adr/0027-lint-rule-details.md)). Milestone 3 adds `lib/schedule.ts` (pure, no `fs`), `lib/clock.ts` (`readClock`, `writeClock`; file I/O only) and, in `lib/sgt.ts`, `toSgtIso(date)` plus a Singapore ISO-weekday helper ([ADR 0028](adr/0028-schedule-and-clock.md)). Milestone 4 adds `lib/reader.ts` (`SourceBlockedError`, `loadChat`, `readSources`; read-only) and `lib/blocked.ts` (`blockedSourceChanges`, `checkStatus`; pure) ([ADR 0030](adr/0030-reader-and-blocked-sources.md)). Milestone 5 adds `lib/ai/` (`MessageReader`, `AiInput`, `buildAiInput`, `MockReader`, `selectReader`), `lib/checks.ts` and `lib/apply.ts` (pure), `lib/alerts.ts` (pure templates), `lib/history.ts` and `lib/blocks.ts` (file I/O), `lib/worker.ts` (`runCheck`) and `lib/schemas/reading.ts` ([ADR 0031](adr/0031-ai-step-and-mock-reader.md), [ADR 0032](adr/0032-code-checks-and-verdicts.md), [ADR 0033](adr/0033-history-alerts-and-worker.md)). Milestone 6 adds `lib/versions.ts` (`proposeVersion`, `approveVersion`), `lib/verify.ts` (`replayAnswerKey`, `formatReport`, `runVerifyCli`), `scripts/verify.ts` and `data/seed/versions/` ([ADR 0034](adr/0034-versions-approval-and-verify.md)). Milestone 8 adds `lib/dashboard.ts` (pure view-model, `buildDashboard`), `lib/diff.ts` (pure field diff between two versions), `lib/dev.ts` (dev panel steps on a state folder: `runNext`, `skipNext`, `runUntil`, `reset`) and `lib/actions.ts` (`saveEdit`, `approve`, viewer lookup; role checks before `proposeVersion` / `approveVersion`). Batch C adds `lib/app-env.ts` (`appDirs`, `isDemo`, `appReader`, `appDevContext`: what the routes and Server Actions take from the environment, read per request) and exports `liveBlocks` from `lib/worker.ts` (decided during batch C; for review at the milestone check-in). M8 also adds `app/actions.ts` (Server Actions), `app/components/` and the pages in §11 ([ADR 0035](adr/0035-dashboard-roles-and-routes.md), [ADR 0036](adr/0036-design-direction.md)).
 
 ---
 
@@ -553,7 +555,21 @@ Simulated time: Tue 17 Nov 13:00   [Run next check]  [Skip next check]  [Run unt
 | Run until… | Pick one of the upcoming check slots from a select; run every slot up to and including it (fast-forward through quiet stretches) |
 | Reset | Restore `data/state` from `data/seed`, clock to start |
 
-API: `POST /api/dev/step { action: "run" | "skip" | "until", until?: string }`, `POST /api/dev/reset`. Both return 404 unless `HAWK_DEMO=true`.
+API: `POST /api/dev/step { action: "run" | "skip" | "until", until?: string }`, `POST /api/dev/reset`. Both return 404 unless `HAWK_DEMO` is exactly `true`.
+
+Decided during batch C (for review at the milestone check-in; [ADR 0035](adr/0035-dashboard-roles-and-routes.md)):
+- **No live block:** Run next, Skip and Run until refuse with "no live block" and change nothing. Before v1 is approved, moving the clock would push the Mon 09:00 moment to 13:00. After done, there is nothing left to run.
+- **Next slot:** the earliest `nextSlot(check_times, clock)` across live blocks, strictly after the clock. From Mon 10:00 it is Mon 13:00.
+- **Run until:** runs every slot <= until and leaves the clock at the last slot run, not at until (until Tue 16:00 stops at Tue 13:00). If until is before the next slot, it runs nothing. When the block finishes, it stops quietly (done at Mon 23 13:00).
+- **Skip:** clock to the next slot + 30 min (Mon 09:30). It writes only the clock.
+- **Reset:** the seed is restored and the clock is set to `SIM_START`.
+- **Step result:** each step returns `{ now, ran, newAlerts }`. `newAlerts` holds only the alerts this step appended, in history order, kept only if the viewer is in the block's `visible_to` (R38). These are the toasts.
+- **Run until select:** `upcomingSlots` lists slots strictly after the clock, 15 by default (one week of H-001 slots, Mon 09:00 to Fri 17:00). Empty when nothing is live.
+- **API responses:** `HAWK_DEMO` is read on each request. 400 for an unknown or missing action, extra keys, a missing or invalid `until` (it must be a `+08:00` timestamp), or a body that isn't JSON. 409 `{ error }` for a refused step (`NoLiveBlockError` only); any other error is a 500. 200 with the step JSON. The viewer comes from the `hawk_viewer` cookie, read from the `Cookie` header (`cookieValue`), because `cookies()` throws outside a Next request; missing means Maya. The routes use `HAWK_STATE_DIR` and `HAWK_SEED_DIR` (§6) through `lib/app-env.ts`.
+- **Live:** the dev panel and the worker share one rule, `liveBlocks(stateDir)` in `lib/worker.ts`.
+- **R38 for steps:** alerts are kept by the `visible_to` of the version that ran, read before the run, per block; `runUntil` does this per slot.
+- **Clock on a failed run:** the clock is written to the slot before `runCheck`, as `npm run check` does. A run that throws leaves the clock moved.
+- **Reset** and `upcomingSlots` need no reader or viewer, so reset works under `HAWK_AI=real`.
 
 Decided in M8; confirmed by the user on 2026-11-28 ([ADR 0035](adr/0035-dashboard-roles-and-routes.md)):
 - The dashboard buttons are Server Actions (`app/actions.ts`). They and the two API routes are thin layers over the same functions in `lib/dev.ts`: `runNext`, `skipNext`, `runUntil`, `reset`. These take time from the clock file, never real time.
@@ -658,6 +674,11 @@ The proof links open this page. It shows the thread's messages up to the simulat
 - Manager opens the review page. It lists the changed fields one by one; arrays show added and removed entries (`lib/diff.ts`, no diff library). v1 vs v2 lists only `sources` (T-103 removed) and `not_counted` (one line added). v1 has no earlier version, so its review page shows the JSON and "Lint: no problems" instead of a diff (demo Part 1 step 4)
 - **Approve** opens a confirm modal (a native `<dialog>`): "Approve vN? vM will stop." when a live version exists (e.g. "Approve v2? v1 will stop."), or "Approve v1? It will go live." when none does (the v1 wording is decided while writing batch A; for review at the milestone check-in). Confirming calls `approveVersion` → R13 ([ADR 0035](adr/0035-dashboard-roles-and-routes.md))
 - No dry run: cut in M8 and named in the write-up (§16)
+
+Decided during batch C (for review at the milestone check-in; [ADR 0035](adr/0035-dashboard-roles-and-routes.md)). The plain functions behind these buttons are in `lib/actions.ts`. They return `{ ok: false, error }` instead of throwing, and write nothing on a refusal:
+- `saveEdit`: coordinator only. It refuses JSON that doesn't parse and an `id` that isn't the block being edited. `proposeVersion` errors (wrong version, request changed, missing title) come back with their message. Lint reasons are returned even when lint fails. Order: role, JSON parse, id check, `proposeVersion`, then lint on the raw draft.
+- `approve`: manager only, checked before `approveVersion` (which checks again). `approveVersion` errors (lint fails, no such version, not in review) come back with their message.
+- `loadWednesdayEdit`: reads the highest `<seed>/versions/<id>.v<N>.json` (for H-001, `H-001.v2.json`) and returns pretty JSON, with no schema check (it is a draft). It throws for a block without one (H-002).
 
 ### The manager's four morning questions
 

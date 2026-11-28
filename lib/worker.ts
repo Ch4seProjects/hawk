@@ -75,6 +75,19 @@ function highestPerBlock(blocks: Block[]): Block[] {
   return blocks.filter((block) => highest.get(block.id) === block);
 }
 
+/**
+ * The blocks the next check would run: in `<stateDir>/blocks`, `live` with
+ * `approved_by` set (R10), only the highest such version per block ID (R13),
+ * in file-name order. Never writes.
+ */
+export function liveBlocks(stateDir: string): Block[] {
+  return highestPerBlock(
+    readBlocks(stateDir)
+      .map((entry) => entry.block)
+      .filter((block): block is Block => block !== null && isRunnable(block)),
+  );
+}
+
 /** A system alert (not tied to a message), kept only if its type is in `alert_on` (R36). */
 function systemAlert(block: Block, event: AlertEvent, now: Date): Alert[] {
   if (!block.alert_on.includes(event.type)) return [];
@@ -209,11 +222,7 @@ async function checkBlock(ctx: Context, block: Block): Promise<CheckSummary> {
  * Returns one summary per block that ran; `[]` if none did.
  */
 export async function runCheck({ seedDir, stateDir, now, reader }: RunCheckOptions): Promise<CheckSummary[]> {
-  const blocks = highestPerBlock(
-    readBlocks(stateDir)
-      .map((entry) => entry.block)
-      .filter((block): block is Block => block !== null && isRunnable(block)),
-  );
+  const blocks = liveBlocks(stateDir);
   if (blocks.length === 0) return [];
 
   const ctx: Context = { stateDir, chat: loadChat(seedDir), people: loadPeople(seedDir), now, reader };
