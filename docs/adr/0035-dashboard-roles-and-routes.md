@@ -19,7 +19,7 @@ Milestone 8 makes all seven demo moments clickable at `http://localhost:3000`. T
 7. **Run until…** is a select of upcoming check slots. Built last in the dev-panel batch.
 8. **Dry run** is cut. It is named in the write-up's "what I'd build next".
 9. **Raw AI output** is on the history page. Each observation shows the AI's item, value and quote next to code's verdict and reason (demo Part 2, Mon 13:00).
-10. **Title.** A new required Block field, `title`, 1–60 characters. The coordinator writes it next to `goal`; the manager approves it with the rest of the block. Seed: H-001 v1 and v2 "Mobile apps test readiness", H-002 "Apps follow-up". Lint R1–R8 do not change and H-002 still gets seven reasons. A missing title fails `BlockSchema`, which `proposeVersion` and `approveVersion` both parse. So a draft without a valid title is refused when it is saved (`proposeVersion` parses `BlockSchema`), not by lint; R1 is unchanged (decided while writing batch A; for review at the milestone check-in).
+10. **Title.** A new required Block field, `title`, 1–60 characters and not only whitespace (the whitespace rule was added at the check-in). The coordinator writes it next to `goal`; the manager approves it with the rest of the block. Seed: H-001 v1 and v2 "Mobile apps test readiness", H-002 "Apps follow-up". Lint R1–R8 do not change and H-002 still gets seven reasons. A missing title fails `BlockSchema`, which `proposeVersion` and `approveVersion` both parse. So a draft without a valid title is refused when it is saved (`proposeVersion` parses `BlockSchema`), not by lint; R1 is unchanged (decided while writing batch A; confirmed by the user on 2026-11-29).
 11. **Alerts.** An alert is the message Hawk would send the watcher (R36–R37 text). The action you just clicked shows its new alerts as **toasts in the bottom-right**, one per alert, each dismissable. A **"Latest alerts"** list near the top shows the newest 5. Both show only alerts the viewer may see (R38). The full list is on the history page.
 12. **Proof links** open a thread viewer, `/threads/[id]`: messages up to the simulated `now`, the linked message highlighted (e.g. `/threads/T-101#M02`). A forbidden thread (T-103) shows "Hawk can't read this thread" and no messages.
 13. **Routes:** `/` dashboard · `/blocks/[id]` history · `/blocks/[id]/edit` · `/blocks/[id]/review/[version]` · `/threads/[id]`.
@@ -27,7 +27,7 @@ Milestone 8 makes all seven demo moments clickable at `http://localhost:3000`. T
 15. **What changed** comes from history observations: the latest observation that changed the item's stored value (old → new, its quote, author, time, link). **Last proven value** for a `claimed` item is its latest stored value that wasn't `claimed`, or "not recorded". At Tue 13:00 that is iPhone `in_review` and Android `link_only`.
 16. **UI testing** adds no dependency: Vitest on the view-model (`lib/dashboard.ts`, `lib/diff.ts`) and the server logic (`lib/dev.ts`, `lib/actions.ts`), the ux-reviewer, and a browser walk-through of all seven moments. No diff library either.
 
-### Decided while writing batch A; for review at the milestone check-in
+### Decided while writing batch A; confirmed by the user on 2026-11-29
 
 - **Viewer fallback:** a missing, unknown or invalid `hawk_viewer` value means Maya.
 - **Unknown thread:** `/threads/[id]` for a thread not in `threads.json` (e.g. H-002's `T-104`) shows "This thread was not found in the chat" and no messages, matching the `not_found` reason.
@@ -36,7 +36,7 @@ Milestone 8 makes all seven demo moments clickable at `http://localhost:3000`. T
 - **Time format:** every UI time uses the R37 format, e.g. "Tue 17 Nov 13:00" (no comma), in `Asia/Singapore`.
 - **Scope:** the thread viewer moves from §2 "Stretch" into scope. §2 item 7 and the §5 diagram name the coordinator-only Drafts section next to the three lists.
 
-### Decided during batch B (for review at the milestone check-in)
+### Decided during batch B (confirmed by the user on 2026-11-29)
 
 - **API:** `buildDashboard(input: { blocks: { file, block, raw }[]; histories; people; now; viewerId; demo }): DashboardView` in `lib/dashboard.ts`. It is pure. Every time it returns is a +08:00 ISO string. `LATEST_ALERTS = 5`.
 - **Card version:** one card per block id, built from the highest `live` version; else the highest `stopped`; else the highest `in_review`. `draft` and `paused` versions never make a card. **Known gap:** nothing in this build sets `paused`, and the spec doesn't say how a paused block shows.
@@ -50,7 +50,7 @@ Milestone 8 makes all seven demo moments clickable at `http://localhost:3000`. T
 - **Order:** cards are sorted by block id within each list. Drafts take id and version from the raw JSON (falling back to the file name, e.g. `H-002.v1.json`), title null if missing, sorted by id then version. Their reasons are `lintBlock(raw, { now, people })`. Coordinator only.
 - **Unknown viewer:** `buildDashboard` throws on a viewer not in `people`. The "unknown means Maya" fallback lives in the cookie layer (`viewerFrom`, batch C).
 
-### Decided during batch C (for review at the milestone check-in)
+### Decided during batch C (confirmed by the user on 2026-11-29)
 
 - **No live block:** Run next, Skip and Run until refuse with "no live block" and change nothing. Before v1 is approved, moving the clock would push the Mon 09:00 moment to 13:00. After done, there is nothing left to run.
 - **Next slot:** the earliest `nextSlot(check_times, clock)` across live blocks, strictly after the clock. From Mon 10:00 it is Mon 13:00.
@@ -78,7 +78,7 @@ Milestone 8 makes all seven demo moments clickable at `http://localhost:3000`. T
 - **No reader for reset:** `reset` and `upcomingSlots` need no reader or viewer, so the reset route works under `HAWK_AI=real` without fixtures or a key.
 - **Cookie in routes:** the routes read `hawk_viewer` from the `Cookie` header (`cookieValue` in `lib/actions.ts`), because Next's `cookies()` throws outside a Next request, e.g. in the route tests.
 
-### Decided during batch D (for review at the milestone check-in)
+### Decided during batch D (confirmed by the user on 2026-11-29)
 
 - **Viewing as:** two submit buttons with `aria-pressed`, not a select, so it works without JavaScript. `setViewerAction` sets `hawk_viewer` with `path=/`, `httpOnly`, `sameSite=lax` and no expiry (session only).
 - **Dev steps:** one Server Action, `devStepAction` (`step` = `run`, `skip`, `until` or `reset`). One `useActionState` over it is shared by the dev panel, every card's Run check now and the toasts.
@@ -100,7 +100,7 @@ Milestone 8 makes all seven demo moments clickable at `http://localhost:3000`. T
 
 **Open for the check-in:** R37 alert text shows raw values with underscores ("in_review → claimed"), while cards say "in review". Changing it would change alert texts that M5 tests pin, so it is left as is for now.
 
-### Decided during batches E and F logic (for review at the milestone check-in)
+### Decided during batches E and F logic (confirmed by the user on 2026-11-29)
 
 `lib/history-view.ts` (`buildHistoryView`, `buildThreadView`) and `lib/diff.ts` (`diffBlocks`) are pure. They share `nameOf`, `cardVersion`, `alertVersion`, `findViewer` and `seesAlerts` with `lib/dashboard.ts`.
 
@@ -120,7 +120,7 @@ Milestone 8 makes all seven demo moments clickable at `http://localhost:3000`. T
   - Field order comes from `BlockSchema`'s shape.
   - **Known gap:** a list that is only reordered gives no entry. R15 reads sources in first-listed order, so a reorder-only edit to `sources` would not show in the review diff. The demo's edit adds and removes, so it is not affected.
 
-### Decided during the E and F pages (for review at the milestone check-in)
+### Decided during the E and F pages (confirmed by the user on 2026-11-29)
 
 - **Loaders:** `app/page-data.ts` is the one place these pages read files. `loadPageContext(env, cwd, viewerCookie)` gives the seed and state folders, people, the viewer (`viewerFrom`, so unknown means Maya), the "Viewing as" options and `now` from the clock. `loadHistoryPage`, `loadThreadPage`, `loadEditPage` and `loadReviewPage` build on it. `app/dashboard-data.ts` now exports `readBlockEntries`, `readHistories` and `viewerOptions` for reuse.
 - **Page frame:** `PageShell` has the dashboard's header (wordmark, Viewing as, simulated time) without the dev panel. Then "Back to dashboard", the page title and one meta line (e.g. "H-001 · v2 · in review").
@@ -176,6 +176,17 @@ Milestone 8 makes all seven demo moments clickable at `http://localhost:3000`. T
 - **Tests:** `tests/page-data.test.ts` (R11 `canApprove`, R12 Wednesday edit), `tests/format.test.ts` (reason sentences, check status, R9 `codeParts`) and 4 Run check now tests in `tests/dashboard.test.ts`.
 
 **Open for the check-in:** demo Part 1 step 3 ("v1 lint passes", as Leo) has no coordinator screen, because the review page is manager-only. Where Latest alerts sits at phone width (to check in the walk-through). The approve dialog's width at 375px. A "Back to history" link on the thread page.
+
+### Milestone check-in (confirmed by the user on 2026-11-29)
+
+The user confirmed every section above marked "confirmed by the user on 2026-11-29", with these outcomes for the open points:
+
+- **Whitespace-only titles are rejected.** `BlockSchema`'s `title` has a refine: a title whose trim is empty fails, so `proposeVersion` refuses it on save. A title with text and surrounding spaces is kept unchanged. Tests: `tests/schemas.block.test.ts` ("rejects a title that is only whitespace").
+- **Alert text keeps raw values** ("in_review → claimed"). The R37 texts are pinned by M5 tests; the mismatch with the cards' "in review" goes in the write-up.
+- **Known gaps stay:** a list that is only reordered gives no diff entry, and a `paused` version never makes a card (nothing in this build sets `paused`).
+- **Edit page starts from the next draft** (changes decision 3, as recorded under "the E and F pages").
+- **Demo Part 1 step 3** ("v1 lint passes") is shown from Maya's review page; the roles stay as they are. The demo script (M9) says so.
+- **Walk-through items:** Latest alerts at phone width, the approve dialog at 375px and a "Back to history" link on the thread page are judged in the user's browser walk-through before the merge review.
 
 ## Alternatives considered
 

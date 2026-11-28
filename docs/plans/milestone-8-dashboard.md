@@ -118,6 +118,8 @@ Each step: test-writer → test-runner (red, right reason) → code-writer → t
 
 **Change to batches E and F:** their logic is committed on its own first, as `feat(history): history timeline, thread view and diff`: `lib/history-view.ts`, `lib/diff.ts`, the helpers shared from `lib/dashboard.ts`, `tests/history-view.test.ts` and `tests/diff.test.ts`. The E and F pages follow in one commit, `feat(ui): history, thread, edit and review pages`. Decisions are in ADR 0035, "Decided during batches E and F logic".
 
+**After the ux review:** `fix(ui): ux review fixes for history, review, edit and cards` (fixes the user approved on 2026-11-29; ADR 0035 "Decided after the ux review"). At the check-in: `fix(blocks): reject whitespace-only titles` and `docs: confirm milestone 8 check-in decisions` (ADR 0035 "Milestone check-in").
+
 ## 5. Acceptance criteria
 
 From spec §14:
