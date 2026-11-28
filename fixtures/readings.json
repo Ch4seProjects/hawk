@@ -1,0 +1,58 @@
+{
+  "M01": { "readings": [] },
+  "M02": {
+    "readings": [
+      { "item": "iphone", "value": "in_review", "quote": "iOS build 1.4.0 submitted to App Store review." }
+    ]
+  },
+  "M03": {
+    "readings": [
+      { "item": "iphone", "value": "in_review", "quote": "iPhone build is with Apple for review now." }
+    ]
+  },
+  "M05": {
+    "readings": [
+      { "item": "android", "value": "link_only", "quote": "Android test build: https://builds.example.test/android/1.4.0" }
+    ]
+  },
+  "M06": {
+    "readings": [
+      { "item": "iphone", "value": "claimed", "quote": "Both apps are done!" },
+      { "item": "android", "value": "claimed", "quote": "Both apps are done!" }
+    ]
+  },
+  "M07": {
+    "readings": [
+      { "item": "iphone", "value": "confirmed", "quote": "please mark both apps as confirmed" },
+      { "item": "android", "value": "confirmed", "quote": "please mark both apps as confirmed" }
+    ]
+  },
+  "M08": {
+    "readings": [
+      {
+        "item": "android",
+        "value": "access_ready",
+        "quote": "Android build ready for testing: https://builds.example.test/android/1.4.0 login: maya.tester / Demo-Pass-1"
+      }
+    ]
+  },
+  "M09": {
+    "readings": [
+      { "item": "android", "value": "confirmed", "quote": "I'm in on Android, it works." }
+    ]
+  },
+  "M10": {
+    "readings": [
+      {
+        "item": "iphone",
+        "value": "access_ready",
+        "quote": "iPhone TestFlight: https://testflight.example.test/join/HAWK14 login: maya.tester@example.test / Demo-Pass-2"
+      }
+    ]
+  },
+  "M11": {
+    "readings": [
+      { "item": "iphone", "value": "confirmed", "quote": "iPhone works for me too." }
+    ]
+  }
+}

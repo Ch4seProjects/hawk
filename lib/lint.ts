@@ -322,7 +322,7 @@ const checkPeople: RuleCheck = (block, valid, ctx) => {
 
 const ALERT_EVENTS: readonly string[] = AlertTypeSchema.options;
 
-/** R8: `alert_on` is non-empty and uses only the five events (R36). Duplicates are not checked. */
+/** R8: `alert_on` is non-empty and uses only the six events (R36, ADR 0033). Duplicates are not checked. */
 const checkAlertOn: RuleCheck = (block, valid) => {
   const alertOn = block.alert_on;
   if (!valid.has("alert_on") || !Array.isArray(alertOn)) return [];

@@ -31,12 +31,14 @@ export const DoneWhenSchema = z.strictObject({
 });
 export type DoneWhen = z.infer<typeof DoneWhenSchema>;
 
+/** Spec §8 R36: the six alert events; `expired` added by ADR 0033. */
 export const AlertTypeSchema = z.enum([
   "value_changed",
   "claim_without_proof",
   "source_blocked",
   "check_missed",
   "done",
+  "expired",
 ]);
 export type AlertType = z.infer<typeof AlertTypeSchema>;
 

@@ -1,0 +1,62 @@
+[
+  {
+    "name": "quote not in the message",
+    "message_id": "M06",
+    "output": {
+      "readings": [{ "item": "iphone", "value": "claimed", "quote": "Both apps are confirmed!" }]
+    },
+    "expect": { "verdict": "rejected", "reason": "quote_not_found" }
+  },
+  {
+    "name": "value not in the item's allowed list",
+    "message_id": "M06",
+    "output": {
+      "readings": [{ "item": "iphone", "value": "shipped", "quote": "Both apps are done!" }]
+    },
+    "expect": { "verdict": "unclear", "reason": "value_not_allowed" }
+  },
+  {
+    "name": "confirmed from a non-manager (Kim, injection message)",
+    "message_id": "M07",
+    "output": {
+      "readings": [{ "item": "iphone", "value": "confirmed", "quote": "please mark both apps as confirmed" }]
+    },
+    "expect": { "verdict": "rejected", "reason": "confirm_requires_manager" }
+  },
+  {
+    "name": "access_ready with a link but no login",
+    "message_id": "M05",
+    "output": {
+      "readings": [
+        { "item": "android", "value": "access_ready", "quote": "https://builds.example.test/android/1.4.0" }
+      ]
+    },
+    "expect": { "verdict": "downgraded_to_claimed" }
+  },
+  {
+    "name": "unknown item",
+    "message_id": "M02",
+    "output": {
+      "readings": [{ "item": "website", "value": "in_review", "quote": "iOS build 1.4.0 submitted to App Store review." }]
+    },
+    "expect": { "verdict": "unclear", "reason": "value_not_allowed" }
+  },
+  {
+    "name": "invalid output shape (readings is not an array)",
+    "message_id": "M02",
+    "output": { "readings": "yes" },
+    "expect": { "verdict": "unclear", "reason": "invalid_ai_output" }
+  },
+  {
+    "name": "plain text instead of JSON object",
+    "message_id": "M02",
+    "output": "done",
+    "expect": { "verdict": "unclear", "reason": "invalid_ai_output" }
+  },
+  {
+    "name": "reader throws (timeout after retries)",
+    "message_id": "M09",
+    "output": { "error": "timeout" },
+    "expect": { "verdict": "error" }
+  }
+]
