@@ -144,6 +144,9 @@ async function runSlotsDirect(stateDir: string, slots: string[]): Promise<void> 
 
 const alertTypes = (result: StepResult) => result.newAlerts.map((a) => a.type);
 
+/** The parts of an alert's change the toast shows: the message line and "Link to thread". */
+const pick = ({ label, from, to, link }: { label: string; from: string; to: string; link: string }) => ({ label, from, to, link });
+
 // --- Run next check -----------------------------------------------------------
 
 describe("lib/dev runNext", () => {
@@ -295,9 +298,17 @@ describe("lib/dev runUntil", () => {
     ]);
     expect(result.newAlerts.map((a) => a.at)).toEqual([MON_09, MON_13, TUE_09, TUE_13, TUE_13]);
     // Exactly the alerts the history gained, in the same order.
-    expect(result.newAlerts).toEqual(
+    expect(result.newAlerts.map(({ at, blockId, type, text }) => ({ at, blockId, type, text }))).toEqual(
       loadHistory(stateDir).alerts.map((a) => ({ at: a.at, blockId: "H-001", type: a.type, text: a.text })),
     );
+    // Alerts redesign (2026-11-29): a value change or claim carries its change, for the toast's message and link.
+    expect(result.newAlerts.map((a) => (a.change === undefined ? undefined : pick(a.change)))).toEqual([
+      undefined,
+      { label: "iPhone app", from: "not recorded", to: "in_review", link: "/threads/T-101#M02" },
+      { label: "Android app", from: "not recorded", to: "link_only", link: "/threads/T-102#M05" },
+      { label: "iPhone app", from: "in_review", to: "claimed", link: "/threads/T-101#M06" },
+      { label: "Android app", from: "link_only", to: "claimed", link: "/threads/T-101#M06" },
+    ]);
   });
 
   it("dev: an until time between slots runs only the slots at or before it and leaves the clock at the last one run", async () => {

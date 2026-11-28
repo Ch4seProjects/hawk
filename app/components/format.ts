@@ -52,7 +52,7 @@ export const ALERT_TYPE_LABELS: Record<AlertType, string> = {
   expired: "Expired",
 };
 
-/** The toast's left accent bar per alert type; the type is always written out beside it. */
+/** The History timeline's left accent bar per alert type; the type is always written out beside it. */
 export const ALERT_ACCENT: Record<AlertType, string> = {
   value_changed: "border-l-accent-blue",
   claim_without_proof: "border-l-list-attention",
@@ -60,6 +60,19 @@ export const ALERT_ACCENT: Record<AlertType, string> = {
   check_missed: "border-l-late",
   done: "border-l-state-confirmed",
   expired: "border-l-list-stopped",
+};
+
+/**
+ * The toast title's colour per alert type: the title says the alert's nature
+ * in words and colour (all pass 4.5:1 on the white card).
+ */
+export const ALERT_TITLE_COLOR: Record<AlertType, string> = {
+  value_changed: "text-changed",
+  claim_without_proof: "text-state-claimed",
+  source_blocked: "text-blocked",
+  check_missed: "text-late",
+  done: "text-state-confirmed",
+  expired: "text-ink-muted",
 };
 
 /** An observation's reason code as one plain sentence (History page). */

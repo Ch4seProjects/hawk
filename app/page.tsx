@@ -5,7 +5,7 @@ import { DevActionsProvider, DevPanel, Toasts } from "@/app/components/dev-actio
 import { DraftCard } from "@/app/components/draft-card";
 import { formatTime } from "@/app/components/format";
 import { ClockIcon } from "@/app/components/icons";
-import { LatestAlerts } from "@/app/components/latest-alerts";
+import { AlertsMenu } from "@/app/components/latest-alerts";
 import { Section } from "@/app/components/section";
 import { ViewerSwitcher } from "@/app/components/viewer-switcher";
 import { VIEWER_COOKIE } from "@/lib/actions";
@@ -26,13 +26,16 @@ export default async function Dashboard() {
         <div className="mx-auto flex w-full max-w-6xl flex-wrap items-center gap-x-6 gap-y-2 px-4 py-3 sm:px-6">
           <h1 className="text-page-title text-ink">Hawk</h1>
           <ViewerSwitcher viewers={viewers} currentId={view.viewer.id} />
-          <p className="flex items-center gap-1.5 text-body text-ink sm:ml-auto">
-            <ClockIcon />
-            <span className="text-ink-muted">Simulated time</span>
-            <time dateTime={view.now} className="font-medium tabular-nums">
-              {formatTime(view.now)}
-            </time>
-          </p>
+          <div className="flex items-center gap-4 sm:ml-auto">
+            <p className="flex items-center gap-1.5 text-body text-ink">
+              <ClockIcon />
+              <span className="text-ink-muted">Simulated time</span>
+              <time dateTime={view.now} className="font-medium tabular-nums">
+                {formatTime(view.now)}
+              </time>
+            </p>
+            <AlertsMenu alerts={view.alerts} viewerId={view.viewer.id} />
+          </div>
         </div>
         {demo ? (
           <div className="border-t border-line">
@@ -44,8 +47,6 @@ export default async function Dashboard() {
       </header>
 
       <main className="mx-auto flex w-full max-w-6xl flex-col gap-6 px-4 py-6 sm:px-6">
-        <LatestAlerts alerts={view.alerts} />
-
         <Section
           kind="attention"
           title="Needs attention"

@@ -21,7 +21,7 @@ Taken from two user-chosen references (a dense issue-tracker board and a SaaS bo
 - **Pills** (item states, waiting badge): fully round, pastel fill + dark text of the same hue, with the label always written out.
 - **Buttons:** fully round, 32px tall. Primary (one per screen: **Approve**) = `bg-ink text-white`; secondary = white with `border-line`. Icons 16px beside the label.
 - **Header:** "Hawk" wordmark (text only), "Viewing as" switcher, simulated time, then the dev panel row (demo only) as a quiet toolbar.
-- **Alerts:** a "Latest alerts" list (newest 5) under the header; toasts stack in the **bottom-right**, white card with a left accent bar in the alert's colour, a close button, newest on top.
+- **Alerts** (alerts redesign, 2026-11-29): a **bell icon button** in the dashboard header with a blue unread count opens a **Notifications** panel (native popover; newest 5; "All updates / Unread", "Mark all as read"; read state in the browser only). Each entry: type icon, title, "ID · VN" top right, content, date, unread dot. **Toasts** stack in the **bottom-right**: white card, no accent bar, a title in the alert type's colour (`ALERT_TITLE_COLOR`), content only (a change reads "Item: from → to." plus "Link to thread"), a close button, newest on top. The History timeline keeps a left accent bar per alert type.
 - **Font:** Inter via `next/font/google` (part of Next; approved 2026-11-28), applied on `<html>`; fallback `ui-sans-serif, system-ui, sans-serif`.
 - **Icons:** only `app/components/icons.tsx` (Lucide, ISC notice in the file; approved 2026-11-28). Add an icon by copying its SVG paths from `lucide-static` with the same structure; never add an icon package.
 

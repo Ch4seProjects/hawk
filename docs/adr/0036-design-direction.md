@@ -37,7 +37,7 @@ Milestone 8 builds the first real screens ([ADR 0035](0035-dashboard-roles-and-r
 
 - **Layout:** page content is `max-w-6xl`; prose (quotes, alert text, empty states) is `max-w-prose`. The header is white, with the dev panel as a second row (demo only).
 - **Type tokens** are in rem: meta 0.75, body 0.875, list heading 0.8125, card title 0.9375, page title 1.25 (12, 14, 13, 15, 20px at a 16px root).
-- **Toast accent bar** (left border) by alert type: `value_changed` blue, `claim_without_proof` amber, `source_blocked` and `check_missed` red, `done` green, `expired` grey. The type is always written in the toast too.
+- **Toast accent bar** (left border) by alert type: `value_changed` blue, `claim_without_proof` amber, `source_blocked` and `check_missed` red, `done` green, `expired` grey. The type is always written in the toast too. *Amended by the alerts redesign (2026-11-29, [ADR 0035](0035-dashboard-roles-and-routes.md)): toasts have no accent bar; the title carries the type's colour (`ALERT_TITLE_COLOR`). The accent bar stays on the History timeline's alert rows.*
 
 ### Block card redesign (confirmed by the user on 2026-11-29)
 

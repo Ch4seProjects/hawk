@@ -3,9 +3,13 @@
 import { createContext, useActionState, useContext, useEffect, useState, type ReactNode } from "react";
 import { devStepAction } from "@/app/actions";
 import { INITIAL_DEV_STATE, type DevActionState } from "@/app/action-types";
-import { ALERT_ACCENT, ALERT_TYPE_LABELS, formatTime } from "@/app/components/format";
+import { ALERT_TITLE_COLOR, ALERT_TYPE_LABELS, formatTime, stateLabel } from "@/app/components/format";
 import { FastForwardIcon, PlayIcon, RotateCcwIcon, SkipForwardIcon, XIcon } from "@/app/components/icons";
+import { ThreadLink } from "@/app/components/thread-link";
 import { secondaryButton } from "@/app/components/ui";
+
+/** Every R37 alert text ends with "Block vN."; the toast shows the main message only. */
+const BLOCK_SUFFIX = /\s*Block v\d+\.$/;
 
 // The dev steps' client side (spec §10, §11): one `useActionState` over
 // `devStepAction`, shared by the dev panel, every card's "Run check now" and
@@ -146,16 +150,24 @@ export function Toasts() {
         <div
           key={key}
           role="status"
-          className={`pointer-events-auto flex items-start gap-2 rounded-card border border-l-4 border-line bg-card p-3 ${ALERT_ACCENT[alert.type]}`}
+          className="pointer-events-auto flex items-start gap-2 rounded-card border border-line bg-card p-3"
         >
+          {/* Title and content only: the title names the alert's nature in words and its colour. */}
           <div className="flex min-w-0 flex-1 flex-col gap-1">
-            <p className="text-meta font-medium text-ink-muted">
-              {ALERT_TYPE_LABELS[alert.type]} · {alert.blockId} ·{" "}
-              <time dateTime={alert.at} className="tabular-nums">
-                {formatTime(alert.at)}
-              </time>
-            </p>
-            <p className="text-body break-words text-ink">{alert.text}</p>
+            <p className={`text-body font-semibold ${ALERT_TITLE_COLOR[alert.type]}`}>{ALERT_TYPE_LABELS[alert.type]}</p>
+            {alert.change === undefined ? (
+              <p className="text-body wrap-break-word text-ink">{alert.text.replace(BLOCK_SUFFIX, "")}</p>
+            ) : (
+              <>
+                <p className="text-body text-ink">
+                  {alert.change.label}: {stateLabel(alert.change.from)} →{" "}
+                  <span className="font-medium">{stateLabel(alert.change.to)}</span>.
+                </p>
+                <p>
+                  <ThreadLink link={alert.change.link} label={alert.change.label} />
+                </p>
+              </>
+            )}
           </div>
           <button
             type="button"

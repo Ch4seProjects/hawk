@@ -105,13 +105,30 @@ export type Card = {
 
 export type Draft = { id: string; version: number; title: string | null; reasons: LintReason[] };
 
+/** The value change behind a `value_changed` or `claim_without_proof` alert, for the Latest alerts layout. */
+export type AlertChange = {
+  item: string;
+  label: string;
+  /** Displayed values: `not_recorded` → "not recorded" (R34). */
+  from: string;
+  to: string;
+  quote: string;
+  author: string;
+  at: string;
+  link: string;
+};
+
 export type DashboardAlert = {
   at: string;
   blockId: string;
+  /** The card's block title. */
+  title: string;
   /** The block version that raised it; null only if it can't be derived. */
   version: number | null;
   type: AlertType;
   text: string;
+  /** Present for a value change or claim when its observation is found in history. */
+  change?: AlertChange;
 };
 
 export type DashboardView = {
@@ -168,6 +185,34 @@ function whatChanged(block: Block, history: History, people: Person[]): WhatChan
     };
   }
   return latest;
+}
+
+/**
+ * The change behind a value-change or claim alert: the storing observation it
+ * refers to (`observation_ref` + `item`), with the item's value before it.
+ * Undefined for any other alert type, or when the observation isn't found.
+ */
+export function alertChange(alert: Alert, block: Block, history: History, people: Person[]): AlertChange | undefined {
+  if (alert.type !== "value_changed" && alert.type !== "claim_without_proof") return undefined;
+  if (alert.observation_ref === undefined) return undefined;
+  const previous = new Map<string, string>();
+  for (const o of history.observations) {
+    if (!storing(o)) continue;
+    const from = previous.get(o.item) ?? NOT_RECORDED;
+    previous.set(o.item, o.stored_value);
+    if (o.message_id !== alert.observation_ref || (alert.item !== undefined && o.item !== alert.item)) continue;
+    return {
+      item: o.item,
+      label: block.items[o.item]?.label ?? o.item,
+      from: display(from),
+      to: display(o.stored_value),
+      quote: o.quote ?? "",
+      author: nameOf(people, o.author_id),
+      at: sgt(o.timestamp),
+      link: o.link,
+    };
+  }
+  return undefined;
 }
 
 /** For a `claimed` item: the link of the latest observation that stored `claimed`, if any. */
@@ -386,15 +431,18 @@ export function buildDashboard({ blocks, histories, people, now, viewerId, demo 
   const alerts = built
     .filter(({ block }) => seesAlerts(block, viewer.id))
     .flatMap(({ block, history }) =>
-      history.alerts.map(
-        (a): DashboardAlert => ({
+      history.alerts.map((a): DashboardAlert => {
+        const change = alertChange(a, block, history, people);
+        return {
           at: sgt(a.at),
           blockId: block.id,
+          title: block.title,
           version: alertVersion(a, history),
           type: a.type,
           text: a.text,
-        }),
-      ),
+          ...(change === undefined ? {} : { change }),
+        };
+      }),
     )
     .map((alert, index) => ({ alert, index }))
     .sort((a, b) => Date.parse(b.alert.at) - Date.parse(a.alert.at) || a.index - b.index)

@@ -186,7 +186,7 @@ The user confirmed every section above marked "confirmed by the user on 2026-11-
 - **Known gaps stay:** a list that is only reordered gives no diff entry, and a `paused` version never makes a card (nothing in this build sets `paused`).
 - **Edit page starts from the next draft** (changes decision 3, as recorded under "the E and F pages").
 - **Demo Part 1 step 3** ("v1 lint passes") is shown from Maya's review page; the roles stay as they are. The demo script (M9) says so.
-- **Walk-through items:** Latest alerts at phone width, the approve dialog at 375px and a "Back to history" link on the thread page are judged in the user's browser walk-through before the merge review.
+- **Walk-through items:** Latest alerts at phone width (after the alerts redesign: the Notifications panel at phone width), the approve dialog at 375px and a "Back to history" link on the thread page are judged in the user's browser walk-through before the merge review.
 
 ### Block card redesign (confirmed by the user on 2026-11-29)
 
@@ -220,6 +220,47 @@ The user redesigned the dashboard Block card (`app/components/block-card.tsx`) i
 **Known trade-off (the user chose it).** With "What's changed" closed, the card shows what changed and when, but not the quote. Morning question 2 ("what changed, and what's the proof?") is answered for the change at a glance, but the proof is one click away: open the toggle, or follow "Link to thread". This goes in the write-up.
 
 **Process note.** These card changes were made during the user's live UI review, with tests deferred at the user's request. The tests for `claimLink` and `titleCase` were added after the code, before the commit. Tests: `tests/dashboard.test.ts` ("dashboard: a claimed item links to the message that made the claim …" and "… not claimed has no claim link") and the `titleCase` tests in `tests/format.test.ts`.
+
+### Alerts redesign (confirmed by the user on 2026-11-29)
+
+In the same manual UI review the user redesigned the alerts: the Latest alerts section and the toasts.
+
+1. **Notifications panel** (`app/components/latest-alerts.tsx`, `AlertsMenu`). There is no Latest alerts section on the page any more.
+   - A round **bell icon button** sits in the dashboard header, right of the simulated time. Its blue count badge (`bg-changed`) shows the unread alerts. Its accessible name is "Notifications", or "Notifications, N unread".
+   - It opens a panel below the header, at the right, built on the native HTML **popover** (`popover="auto"`, `popoverTarget`). The button toggles it; Esc, a click outside and the ✕ close it. No positioning script.
+   - The panel has a header ("Notifications" and an "N New" pill), a filter select ("All updates" / "Unread"), "Mark all as read" (disabled when nothing is unread) and the list, which scrolls past 60vh. Empty states: "No alerts yet." / "No unread alerts."
+   - It still shows the newest 5 alerts the viewer may see (R38, `LATEST_ALERTS`). The bell is on the dashboard only.
+   - "View all notifications" from the reference design was built and then removed. Each block's full alert list stays on its History page, reached from the card's History button.
+2. **Each panel entry:**
+   - A round type icon: value changed (history icon), claim (warning triangle), source blocked (lock), check missed (clock), done (circle check), expired (warning triangle).
+   - The block title in title case, with "ID · VN" in caps at the top right (e.g. "H-001 · V1").
+   - The content. A value change or a claim reads as three lines: "iPhone app: in review → claimed.", then "“quote” · author", then **Link to thread**. Any other alert shows its R37 text without the trailing "Block vN." (the version is already in the subtitle).
+   - The alert's date, below the content.
+   - A blue unread dot on the right, with "Unread" for screen readers.
+3. **Read state** is a per-viewer convenience kept only in this browser.
+   - It is stored in `localStorage` under `hawk:read-alerts:<viewerId>`, as the newest 100 alert keys (`at|blockId|type|text`; history alerts have no id).
+   - It is read through `useSyncExternalStore`, so the server and hydration render show nothing unread, and the browser's state takes over right after.
+   - Another browser, or cleared site data, shows everything unread again.
+   - Hawk stores nothing about it, and the engine is unchanged.
+4. **Toasts** (bottom right, `app/components/dev-actions.tsx`):
+   - No coloured left border, no date and no block id: a title and the content only.
+   - The title is the type label (e.g. "Source blocked"), coloured by type with `ALERT_TITLE_COLOR` in `app/components/format.ts`. Every colour passes 4.5:1 on white: value changed blue `text-changed`, claim amber `text-state-claimed`, source blocked `text-blocked`, check missed `text-late`, done `text-state-confirmed`, expired `text-ink-muted`.
+   - A value change or a claim is two rows: "Android app: not recorded → link only." and **Link to thread**. The quote, the author, the time and the raw "Proof: /threads/…" text are gone. Any other alert shows its text without "Block vN.".
+   - The History timeline keeps its coloured left bars (`ALERT_ACCENT`, now documented as the timeline's).
+5. **View-model:**
+   - `DashboardAlert` gains `title` (the card's block title) and `change?: AlertChange`: `item`, `label`, `from`, `to` (with `not_recorded` shown as "not recorded"), `quote`, `author`, `at`, `link`.
+   - `change` is built by `alertChange(alert, block, history, people)` in `lib/dashboard.ts`, now exported. It finds the storing observation the alert points to (`observation_ref` and `item`) and the item's value before it. Only `value_changed` and `claim_without_proof` get one. Nothing is parsed back out of the R37 text.
+   - `lib/dev.ts` `StepAlert` gains the same `change`, from the same function, so a toast and its panel entry agree.
+   - "Link to thread" is now one shared component, `app/components/thread-link.tsx`, used by the card, the panel and the toasts.
+
+**What this replaces.** These earlier bullets stay as history:
+- Decision 11: "A 'Latest alerts' list near the top shows the newest 5." The newest 5 are now in the bell's panel in the header.
+- Batch D "Toasts": the header "Type · block id · time" and the R37 text body. A toast now has a coloured type title and the change (or the text without "Block vN.").
+- Batch D "Empty states", the line "Latest alerts: 'No alerts yet.'". The panel shows "No alerts yet." or, with the Unread filter, "No unread alerts."
+
+**Trade-off (the user chose it).** Alerts are no longer on the page without a click. The bell's unread count is the at-a-glance signal. The four morning questions are not affected: the lists and cards answer them.
+
+**Process note.** As with the card, the code came first during the live review, and the tests were added before the commit. Tests: `tests/dashboard.moments.test.ts` ("dashboard: Tue 13:00, every alert has the block title, and each change or claim alert has its change") and `tests/dev.test.ts` (the runUntil test now also pins each new alert's change: label, from, to, link).
 
 ## Alternatives considered
 

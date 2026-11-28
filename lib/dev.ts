@@ -6,7 +6,8 @@ import { nextSlot } from "@/lib/schedule";
 import { SgtTimestamp, type AlertType, type Block } from "@/lib/schemas";
 import { toSgtIso } from "@/lib/sgt";
 import { resetState, SIM_START } from "@/lib/state";
-import { liveBlocks, runCheck, type CheckSummary } from "@/lib/worker";
+import { alertChange, type AlertChange } from "@/lib/dashboard";
+import { liveBlocks, loadPeople, runCheck, type CheckSummary } from "@/lib/worker";
 
 // The dev panel steps (spec §10 Dev panel, §8 R33, R36–R38; ADR 0035). The
 // Server Actions and the `/api/dev/*` Route Handlers both call these. Each step
@@ -23,7 +24,14 @@ export type DevContext = {
 };
 
 /** One alert a step appended, as a toast shows it. */
-export type StepAlert = { at: string; blockId: string; type: AlertType; text: string };
+export type StepAlert = {
+  at: string;
+  blockId: string;
+  type: AlertType;
+  text: string;
+  /** For a value change or claim: the change behind it (for the toast's message and "Link to thread"). */
+  change?: AlertChange;
+};
 
 export type StepResult = {
   /** The clock after the step, `+08:00`. */
@@ -78,12 +86,22 @@ async function runSlot(
   const ran = await runCheck({ seedDir, stateDir, now: slot, reader });
 
   const newAlerts: StepAlert[] = [];
+  const people = loadPeople(seedDir);
   for (const summary of ran) {
     const block = blocks.find((b) => b.id === summary.block_id && b.version === summary.version);
     if (block === undefined || !block.visible_to.includes(viewerId)) continue;
-    const appended = readHistory(stateDir, block).alerts.slice(before.get(block.id) ?? 0);
+    const history = readHistory(stateDir, block);
+    const appended = history.alerts.slice(before.get(block.id) ?? 0);
     for (const alert of appended) {
-      newAlerts.push({ at: alert.at, blockId: block.id, type: alert.type, text: alert.text });
+      // The same change lookup as the notifications panel, so the toast and the panel agree.
+      const change = alertChange(alert, block, history, people);
+      newAlerts.push({
+        at: alert.at,
+        blockId: block.id,
+        type: alert.type,
+        text: alert.text,
+        ...(change === undefined ? {} : { change }),
+      });
     }
   }
   return { ran, newAlerts };

@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { RunCheckButton } from "@/app/components/dev-actions";
-import { formatTime, proofLabel, stateLabel, statePillClass, titleCase } from "@/app/components/format";
+import { formatTime, stateLabel, statePillClass, titleCase } from "@/app/components/format";
+import { ThreadLink } from "@/app/components/thread-link";
 import { CheckIcon, ChevronRightIcon, ClockIcon, HistoryIcon, LockIcon, PencilIcon } from "@/app/components/icons";
 import { metaChip, metaChipLate, pill, primaryButton, secondaryButton } from "@/app/components/ui";
 import type { Card, CardItem, WhatChanged } from "@/lib/dashboard";
@@ -30,17 +31,6 @@ function DateLine({ at }: { at: string | null }) {
         </time>
       )}
     </p>
-  );
-}
-
-/** "Link to thread", to the message in the thread viewer; the screen-reader name says which item and message. */
-function ThreadLink({ link, label }: { link: string; label: string }) {
-  return (
-    // A plain link (full load), so the thread page's CSS :target highlight applies on arrival.
-    <a href={link} className="text-meta font-medium whitespace-nowrap text-ink underline underline-offset-2">
-      Link to thread
-      <span className="sr-only">{` for ${label} (${proofLabel(link).replace("Proof: ", "")})`}</span>
-    </a>
   );
 }
 
