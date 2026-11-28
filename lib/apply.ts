@@ -106,7 +106,9 @@ function invalidOutput(input: ApplyInput): ApplyResult {
 /**
  * Turns one message's raw AI output into observations, item states and
  * alerts. Readings run in the AI's order on the running item states, so a
- * later reading sees an earlier one's effect (R29).
+ * later reading sees an earlier one's effect (R29). A stored reading always
+ * moves proof and fingerprint, but `since` only moves when the value changes:
+ * the same value with new proof keeps the time it was first set (R34).
  */
 export function applyMessage(input: ApplyInput): ApplyResult {
   const parsed = ReadingsSchema.safeParse(input.output);
@@ -149,9 +151,12 @@ export function applyMessage(input: ApplyInput): ApplyResult {
     if (!stores || result.stored_value === null) continue;
 
     const previous = current?.value ?? NOT_RECORDED;
+    // R34: `since` marks the last change of value, not the latest proof.
+    const sameValue = current !== undefined && current.value === result.stored_value;
+    const since = (sameValue ? current.since : null) ?? message.timestamp;
     items[reading.item] = {
       value: result.stored_value,
-      since: message.timestamp,
+      since,
       proof: {
         message_id: message.id,
         thread_id: message.thread_id,

@@ -721,6 +721,66 @@ describe("applyMessage: R29 stored fingerprint", () => {
 });
 
 // ---------------------------------------------------------------------------
+// R34: since marks the last change of value (user decision 2026-11-28)
+// ---------------------------------------------------------------------------
+
+describe("applyMessage: R34 since is the last change of value", () => {
+  const M05_AT = "2026-11-17T08:30:00+08:00";
+
+  /** Kim (people_who_count) posts a second Android link in T-102, a day after M05. */
+  const kimSecondLink = (url: string): ChatMessage => ({
+    id: "MX3",
+    thread_id: "T-102",
+    author_id: "u_kim",
+    timestamp: "2026-11-18T10:00:00+08:00",
+    text: `New Android test build: ${url}`,
+  });
+
+  it("R34: same value with a new link keeps since from when the value was first set (proof and fingerprint move, no alert)", () => {
+    const afterM05 = apply({ message: seedMessage("M05") }).items;
+    expect(afterM05.android!.since).toBe(M05_AT);
+
+    const newUrl = "https://builds.example.test/android/1.4.1";
+    const message = kimSecondLink(newUrl);
+    const result = apply({
+      message,
+      items: afterM05,
+      now: new Date("2026-11-18T13:00:00+08:00"),
+      output: { readings: [{ item: "android", value: "link_only", quote: message.text }] },
+    });
+
+    expect(result.observations.map((o) => [o.item, o.verdict, o.stored_value])).toEqual([
+      ["android", "accepted", "link_only"],
+    ]);
+    expect(result.alerts).toEqual([]);
+    expect(result.items.android).toStrictEqual({
+      value: "link_only",
+      since: M05_AT,
+      proof: {
+        message_id: "MX3",
+        thread_id: "T-102",
+        author_id: "u_kim",
+        timestamp: "2026-11-18T10:00:00+08:00",
+        quote: message.text,
+        link: "/threads/T-102#MX3",
+      },
+      fingerprint: newUrl,
+    });
+    // The other item is untouched.
+    expect(result.items.iphone).toStrictEqual(afterM05.iphone);
+  });
+
+  it("R34: a changed value still moves since (M05 link_only, then M08 access_ready → since is M08's timestamp)", () => {
+    const afterM05 = apply({ message: seedMessage("M05") }).items;
+    const m08 = seedMessage("M08");
+    const { items } = apply({ message: m08, items: afterM05, now: new Date("2026-11-20T13:00:00+08:00") });
+    expect(items.android).toMatchObject({ value: "access_ready", since: "2026-11-20T09:10:00+08:00" });
+    expect(items.android!.since).not.toBe(M05_AT);
+    expect(items.android!.proof!.message_id).toBe("M08");
+  });
+});
+
+// ---------------------------------------------------------------------------
 // Purity
 // ---------------------------------------------------------------------------
 
