@@ -35,7 +35,8 @@ function parseBlock(raw: unknown, what: string): Block {
  * with no approval, and returns it. Refused (plain Error, nothing written) if
  * the draft fails `BlockSchema`, its id matches no block, its version is not
  * highest + 1, its `request` differs from the latest version's, its status is
- * not `in_review`, or it carries an approval. Lint is not required here; the
+ * not `in_review`, it carries an approval, or its `stop_reason` is not null.
+ * Lint is not required here; the
  * gate is at approval (ADR 0034). `now` is reserved for audit; not read yet.
  */
 export function proposeVersion(stateDir: string, draft: unknown, now: Date): Block {
@@ -57,6 +58,9 @@ export function proposeVersion(stateDir: string, draft: unknown, now: Date): Blo
   }
   if (block.approved_by !== null || block.approved_at !== null) {
     throw new Error("Approval set: a new version carries no approval until a manager approves it.");
+  }
+  if (block.stop_reason !== null) {
+    throw new Error(`Stop reason set: a new version must have stop_reason null, not ${block.stop_reason}.`);
   }
   writeBlock(stateDir, block);
   return block;

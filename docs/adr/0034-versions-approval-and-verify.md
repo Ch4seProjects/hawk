@@ -13,7 +13,7 @@ Milestone 6 makes `npm run verify` replay all 17 answer-key slots, including Wed
 1. **v2 file:** `data/seed/versions/H-001.v2.json`. `resetState` copies only `data/seed/blocks/`, so v2 does not exist in state before the Wednesday edit.
 2. **v2 content:** v1 with `version: 2`, status `in_review`, `approved_by`/`approved_at` null, sources `["T-101", "T-102"]`, and `not_counted` plus "a developer saying it works on their own device". `request`, items, `done_when`, `alert_on`, `check_times`, `stuck_after_days` and `expires_on` are unchanged.
 3. **Version API** (`lib/versions.ts`):
-   - `proposeVersion(stateDir: string, draft: unknown, now: Date): Block` parses `draft` with `BlockSchema` and requires: `id` of an existing block, `version` = highest existing + 1, `request` equal to the latest version's, status `in_review`, `approved_by`/`approved_at` null. It writes `blocks/<id>.v<version>.json` and never changes another version. Otherwise it throws a plain `Error` naming the reason (wrong id, wrong version, request changed, not `in_review`, approval set) and writes nothing. Lint is **not** required to propose: the coordinator may save a draft that still fails; the gate is at approval.
+   - `proposeVersion(stateDir: string, draft: unknown, now: Date): Block` parses `draft` with `BlockSchema` and requires: `id` of an existing block, `version` = highest existing + 1, `request` equal to the latest version's, status `in_review`, `approved_by`/`approved_at` null, `stop_reason` null. It writes `blocks/<id>.v<version>.json` and never changes another version. Otherwise it throws a plain `Error` naming the reason (wrong id, wrong version, request changed, not `in_review`, approval set, stop reason set) and writes nothing. Lint is **not** required to propose: the coordinator may save a draft that still fails; the gate is at approval.
    - `approveVersion(stateDir: string, input: { blockId: string; version: number; by: string; people: Person[]; now: Date }): Block`. `by` must be a person with role `manager` (R11). The version must exist and be `in_review`. **Gate** (moved from M8): `lintBlock(raw, { now, people })` returns `[]` and `BlockSchema` parses ([ADR 0023](0023-strict-block-schema-lint-reads-raw.md)). It then sets `live`, `approved_by = by`, `approved_at = toSgtIso(now)`. Errors are plain `Error`s whose message names the reason: `not a manager`, `not in review`, `lint failed: <rules>`; an unknown version and a `BlockSchema` failure also throw plain `Error`s.
    - Maya's v1 approval at Mon 08:00 (the key's `start_events`) uses the same `approveVersion`.
 4. **Approval fields:** a `BlockSchema` refine requires `approved_by` and `approved_at` to be both null or both set.
@@ -30,14 +30,15 @@ Layout (updated in batch D to match the code):
 - Output: one line per slot, then a summary. A slot line is `<at>  PASS`, `<at>  PASS  (skipped)` for a `run: false` slot, or `<at>  FAIL  <m1>; <m2>; …`. The summary is `<passed>/<total> slots match the answer key`.
 - Each mismatch starts with the key field name, as `<field>: expected <JSON>, got <JSON>`. `items_after` gives one line per item, e.g. `items_after: iphone expected confirmed, got access_ready`. The `run` check and a `stuck` with no baseline use their own short text, e.g. `run: expected no check, one ran`.
 
-### Decided during batches B+C (for review at the milestone check-in)
+### Decided during batches B+C (confirmed by the user on 2026-11-28)
 
-- **No `stop_reason` check on propose:** `proposeVersion` checks only the schema, `id`, `version`, `request`, status `in_review` and approval null. It does not look at a draft's `stop_reason`. It accepts `now` but does not read it yet; `now` is reserved for an audit record.
+- **`stop_reason` on propose (changed at the check-in):** `proposeVersion` refuses a draft whose `stop_reason` is not null. It throws a plain `Error` naming the reason and writes nothing. Before this fix it did not look at `stop_reason`. Because `approveVersion` copies the field, a draft saved with `stop_reason: "done"` would have gone live still carrying it (found by the merge-reviewer). `proposeVersion` accepts `now` but does not read it yet; `now` is reserved for an audit record.
 - **Supersede scope:** approval stops **every** other `live` version of the same ID, not just the one before it. A superseded version keeps its `approved_by` and `approved_at`.
 - **Counting versions:** existing versions come from the `blocks/<id>.v<N>.json` file names (`blockVersions` in `lib/blocks.ts`). A file that fails the schema still counts toward "highest existing + 1". The latest version's `request` is read from its raw JSON (`readRawBlock`), so the request check works even if that file fails the schema.
-- **Known limit (recorded, not fixed in M6):** if two versions wait at once (say v2 and v3), approving v3 and then v2 stops v3, because approval supersedes every other live version. The newer approved version ends up `stopped`. The demo never does this. The worker guard still runs only the highest live version. The user chose to record this rather than fix it.
+- **Known limit (recorded, not fixed in M6):** if two versions wait at once (say v2 and v3), approving v3 and then v2 stops v3, because approval supersedes every other live version. The newer approved version ends up `stopped`. The demo never does this. The worker guard still runs only the highest live version, which is then the older one, so the worker runs the older version's rules. Refusing approval while a higher version is live would close this; it is left for later. The user chose to record this rather than fix it.
+- **Finding other live versions:** approval finds the other live versions through `readBlocks`, which skips files that fail `BlockSchema`. So a live version whose file is broken is not superseded. The worker guard still runs only the highest live version. Kept as is.
 
-### Decided during batch D (for review at the milestone check-in)
+### Decided during batch D (confirmed by the user on 2026-11-28)
 
 - **When a slot is measured:** each slot's fields are read after that slot's check and before its `events_after`. So Wed 13:00 still shows v1 `live`, as the key says.
 - **Current block:** `status_after` and `stuck` use the highest version of the key's block that has `approved_by` set. A version in review never counts. `stuck` uses the latest item `since` (compared as instants), else that version's `approved_at`.
@@ -48,10 +49,12 @@ Layout (updated in batch D to match the code):
 - **Event times and the draft file:** an event without `at` uses `key.start` for start events and the slot time for slot events. The v2 draft is read from `<seedDir>/versions/<block_id>.v<N>.json`.
 - **Errors:** a refused event or a worker error makes the replay throw instead of giving a FAIL row. The script prints the message and exits 1.
 - **Temp folder:** the replay runs in `mkdtemp(<os tmpdir>/hawk-verify-)`, resets there at `key.start`, and removes the folder afterwards.
+- **Known limit of the message text (left):** `compareObservations` pairs the key's expected reasons with the actual rows by position. When the counts differ, a FAIL message can show a reason on the wrong row. The pass/fail result is still correct.
 
 ## Alternatives considered
 
 - **v2 in `data/seed/blocks/`:** reset would copy it, so v2 would sit in state from Monday and spoil demo moment 5.
+- **No `stop_reason` check on propose** (the batch B+C behaviour): `approveVersion` copies the field, so a draft saved with `stop_reason: "done"` would go live still carrying it.
 - **Lint required to propose:** the coordinator could not save a draft that still has problems. The gate at approval already stops a bad version from running.
 - **Gate left in the M8 UI:** verify needs approval in M6, and a gate in the UI only would let any other caller approve a version that fails lint.
 - **Verify running in `data/state`:** it would overwrite the user's state and clock mid-demo.

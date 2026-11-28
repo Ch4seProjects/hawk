@@ -133,7 +133,7 @@ describe("replayAnswerKey: the real fixtures match the key", () => {
     reports = await replay();
   });
 
-  it("R14: replays 17 slots, one report per answer-key slot, in key order", () => {
+  it("verify: replays 17 slots, one report per answer-key slot, in key order", () => {
     expect(reports).toHaveLength(SLOT_COUNT);
     expect(reports.map((r) => r.at)).toEqual(loadKey().slots.map((s) => s.at));
   });
@@ -328,7 +328,7 @@ describe("replayAnswerKey: every key field is compared (decision 7)", () => {
 });
 
 describe("replayAnswerKey: leaves the user's state alone (decision 6)", () => {
-  it("R14: data/state and data/seed are byte-for-byte the same after a replay", async () => {
+  it("verify: data/state and data/seed are byte-for-byte the same after a replay", async () => {
     const stateBefore = snapshotDir(STATE_DIR);
     const seedBefore = snapshotDir(SEED_DIR);
     await replay();
@@ -336,7 +336,7 @@ describe("replayAnswerKey: leaves the user's state alone (decision 6)", () => {
     expect(snapshotDir(SEED_DIR)).toEqual(seedBefore);
   });
 
-  it("R14: two replays in a row give the same reports (each starts from a fresh temp state)", async () => {
+  it("verify: two replays in a row give the same reports (each starts from a fresh temp state)", async () => {
     const first = await replay();
     const second = await replay();
     expect(second).toEqual(first);
@@ -396,7 +396,7 @@ describe("runVerifyCli", () => {
     expect(lines.at(-1)).not.toMatch(/17\s*\/\s*17/);
   });
 
-  it("R14: running the CLI leaves data/state and data/seed unchanged", async () => {
+  it("verify: running the CLI leaves data/state and data/seed unchanged", async () => {
     const stateBefore = snapshotDir(STATE_DIR);
     const seedBefore = snapshotDir(SEED_DIR);
     await cli();

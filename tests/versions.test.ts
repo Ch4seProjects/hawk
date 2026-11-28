@@ -220,6 +220,28 @@ describe("lib/versions proposeVersion (R12)", () => {
     expect(snapshot(stateDir)).toEqual(before);
   });
 
+  it.each(["done", "expired", "superseded", "manual"])(
+    "R12: a draft with a stop_reason (%s) is refused and nothing is written",
+    (reason) => {
+      const stateDir = resetOnly();
+      approve(stateDir, { version: 1, by: "u_maya", now: MON_0800 });
+      const before = snapshot(stateDir);
+
+      let error: unknown;
+      try {
+        proposeVersion(stateDir, draftV2({ stop_reason: reason }), new Date(WED_0900));
+      } catch (e) {
+        error = e;
+      }
+
+      expect(error).toBeInstanceOf(Error);
+      expect((error as Error).constructor).toBe(Error);
+      expect((error as Error).message).toMatch(/stop.?reason/i);
+      expect(fs.existsSync(blockFile(stateDir, "H-001.v2.json"))).toBe(false);
+      expect(snapshot(stateDir)).toEqual(before);
+    },
+  );
+
   it("R12: refuses a draft whose id matches no existing block and writes nothing", () => {
     const stateDir = resetOnly();
     const before = snapshot(stateDir);
