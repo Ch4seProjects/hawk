@@ -1,0 +1,112 @@
+# Milestone 6: Versions, approval and verify, plan
+
+Status: **approved 2026-11-28**
+Date: 2026-11-28
+Branch: `feat/m6-verify`
+Source of truth: [`docs/build-spec.md`](../build-spec.md) §14 Milestone 6
+Deadline context: submit by end of Sun 2026-11-29; demo Wed 2026-12-02
+
+## Goal
+
+- **Outcome:** blocks can be versioned and approved by code (`proposeVersion`, `approveVersion`), and `npm run verify` replays all 17 answer-key slots, including the Wednesday edit and approval, in a temporary state folder: it prints one PASS/FAIL row per slot and exits 1 on any mismatch.
+- **Serves:** spec §14 row 6 ("`npm run verify` matches the answer key for M01–M11"); **demo moment 5** (edited block waiting for approval, old version still running) in code; demo Part 3 step 2 (`npm run verify`). Brief: "An edited block becomes a new version that waits for approval; the old one keeps running."
+- **Out of scope:** the edit form, diff view and Approve button (M8); the real AI reader (M7, which reruns verify with `HAWK_AI=real`); dry run (M8 option).
+
+## 1. Rules in scope
+
+| Rule | Summary (with this milestone's decisions) | Test file | Module |
+|---|---|---|---|
+| R11 | Only a person with role `manager` approves; never the AI or the coordinator | `tests/versions.test.ts` | `lib/versions.ts` |
+| R12 | A change creates version latest + 1 with status `in_review`, no approval; `request` never changes | `tests/versions.test.ts` | `lib/versions.ts` |
+| R13 | The old version keeps running while the new one waits; on approval the new one goes `live` and the old one `stopped` / `superseded`; the worker runs only the highest live version per block ID | `tests/versions.test.ts`, `tests/worker.test.ts` | `lib/versions.ts`, `lib/worker.ts` |
+| R14 | History continues across versions (shown by the replay: v2 checks append to v1's history) | `tests/verify.test.ts` | `lib/verify.ts` |
+| R10 / R33 (support) | `approved_by` and `approved_at` are both null or both set (`BlockSchema` refine) | `tests/schemas.block.test.ts` | `lib/schemas/block.ts` |
+| Approval gate | Approve only a version that lints clean and parses with `BlockSchema` (ADR 0023; moved from M8) | `tests/versions.test.ts` | `lib/versions.ts` |
+| §14 row 6 | `npm run verify` replays 17 slots and matches the answer key; a wrong reading makes it fail | `tests/verify.test.ts` | `lib/verify.ts`, `scripts/verify.ts` |
+
+## 2. Decisions
+
+All nine confirmed by the user on 2026-11-28 ("go with the leans").
+
+| # | Question | Answer | ADR |
+|---|---|---|---|
+| 1 | Where the v2 file lives | `data/seed/versions/H-001.v2.json`; `resetState` copies only `blocks/`, so v2 never appears before the Wednesday edit | 0034 |
+| 2 | v2 content | v1 with `version: 2`, status `in_review`, approval null, sources `["T-101", "T-102"]`, and `not_counted` + "a developer saying it works on their own device". Same `request`, items, `done_when`, `alert_on`, `check_times`, `stuck_after_days`, `expires_on` | 0034 |
+| 3 | Version API | `lib/versions.ts`: `proposeVersion(stateDir, draft, now)` and `approveVersion(stateDir, { blockId, version, by, people, now })` (signatures below) | 0034 |
+| 4 | `approved_at` with `approved_by` | `BlockSchema` refine: both null or both set (closes the M5 R33 baseline gap) | 0034 |
+| 5 | Two live versions | `approveVersion` supersedes the old one; the worker also runs only the highest live version per block ID | 0034 |
+| 6 | Where verify runs | A temporary folder; `data/state` and the clock are never touched | 0034 |
+| 7 | What verify compares | Every answer-key field per slot (observations, `messages_read`, `no_reading_messages`, `items_after`, alerts, `blocked_sources`, `check_status`, `missed_checks_new`, `block_version`, `status_after`) plus `stuck` via `isStuck` with `lastChangeAt` = latest item `since`, or the live version's `approved_at`. Prints 17 rows and exits 1 on any mismatch. Reader from `selectReader(env)` so M7 can run it real | 0034 |
+| 8 | Event times | An event's `at`, or the slot time when the key has none (v2 created Wed 09:00, approved Wed 13:00), applied after that slot's check | 0034 |
+| 9 | Proving verify can fail | A test replays with one wrong mock reading and expects a mismatch and a non-zero result | 0034 |
+
+Also decided in planning (for review at the check-in):
+- **Signatures:**
+  - `proposeVersion(stateDir: string, draft: unknown, now: Date): Block`: parses `draft` with `BlockSchema`; requires `id` to match an existing block, `version` = highest existing + 1, `request` equal to the latest version's, status `in_review`, `approved_by`/`approved_at` null; writes `blocks/<id>.v<version>.json`; never changes another version. Lint is not required to propose (the coordinator may save a draft that still fails; the gate is at approval).
+  - `approveVersion(stateDir: string, input: { blockId: string; version: number; by: string; people: Person[]; now: Date }): Block`: `by` must be a person with role `manager` (R11); the version must exist and be `in_review`; `lintBlock(raw, { now, people })` must return `[]` and `BlockSchema` must parse (gate). Sets `live`, `approved_by`, `approved_at = toSgtIso(now)`; any other `live` version of the same ID becomes `stopped` with `stop_reason: "superseded"` (R13). Errors are thrown as plain Errors whose message names the reason (`not a manager`, `not in review`, `lint failed: <rules>`).
+  - Approving v1 at Mon 08:00 uses the same `approveVersion` (verify's `start_events`).
+- **Verify layout:** `lib/verify.ts` exports `replayAnswerKey({ seedDir, key, reader }): Promise<SlotReport[]>` (`{ at, pass, mismatches: string[] }` per slot) and `formatReport`; `scripts/verify.ts` is a thin entry that prints the table and sets the exit code.
+- **Stuck on the skipped slot:** the key's `stuck` is `null` there; verify skips that comparison.
+- **M07:** an observation entry with `or_no_readings` passes with either the rejected readings or none (as in M5).
+
+Spec updates (documentation agent): §7 (v2 file location; layout notes `lib/versions.ts`, `lib/verify.ts`), §8 R11–R13 (gate, supersede, highest live version), R10 (approval fields both set), §10 CLI (`npm run verify`), §12 (v2 file named; verify compares `stuck`), §16 mark "Approval gate" and "Block v2 seed file" resolved.
+
+Spec gaps found: §16 "Approval gate (M8)" is needed by verify, so it moves to M6 (decision 3). The answer key's v2 events have no `at` (decision 8).
+
+## 3. Files
+
+| Path | Purpose |
+|---|---|
+| `lib/versions.ts` | `proposeVersion`, `approveVersion` |
+| `lib/schemas/block.ts` | approval fields refine |
+| `lib/worker.ts` | highest live version per block ID |
+| `data/seed/versions/H-001.v2.json` | The Wednesday edit |
+| `lib/verify.ts`, `scripts/verify.ts` | Replay and report |
+| `tests/versions.test.ts`, `tests/seed.versions.test.ts`, `tests/verify.test.ts` (+ additions to `schemas.block`, `worker`) | Tests below |
+| `docs/adr/0034-versions-approval-and-verify.md` | New ADR |
+
+Who writes what: test-writer → `tests/`; code-writer → `lib/`, `scripts/`, `data/seed/`; documentation → `docs/`.
+
+Dependencies: **none**.
+
+## 4. Steps (TDD), grouped into commit batches
+
+Each step: test-writer → test-runner (red, right reason) → code-writer → test-runner (green: `npm test`, `typecheck`, `lint`) → documentation if needed. One commit per batch, **with that batch's doc changes** (M5 reviewer nit); one check-in at the end.
+
+| Batch / commit | Step | Red: failing tests | Green |
+|---|---|---|---|
+| **A** `docs: add milestone 6 plan and version decisions` | 0 | — | This plan; ADR 0034; spec §7, §8, §10, §12, §16 |
+| **B** `feat(versions): propose and approve versions` | 1 | `R10:` refine (approved_by without approved_at rejected, and vice versa). `R11:` Leo, Kim, Raj, an unknown id → refused; Maya → live with `approved_by`, `approved_at`. `R12:` propose v2 → `in_review`, approval null, file written, v1 untouched; wrong version, changed `request`, wrong id, `live` status → refused. `R13:` approving v2 stops v1 `superseded`; while v2 waits, `runCheck` runs v1 only; two live versions in state → worker runs only the highest. Gate: lint failure (e.g. H-002-like draft) or schema failure → refused, nothing written; approving a `live` or `stopped` version → refused | `lib/versions.ts`, `lib/schemas/block.ts`, `lib/worker.ts` |
+| **C** `feat(seed): add H-001 v2 for the Wednesday edit` | 2 | `seed:` v2 parses with `BlockSchema`, lints clean at Wed 18 09:00, equals v1 except version, sources and the one added `not_counted` line; keeps `check_times`, `stuck_after_days`; `resetState` does not copy it | `data/seed/versions/H-001.v2.json` |
+| **D** `feat(verify): replay the week against the answer key` | 3 | `R14:`/`R22`–`R36:` `replayAnswerKey` with the mock gives 17 passing slots; v2 observations carry `block_version: 2` and history is one file; the Wed 17:00 slot has no blocked sources; Thu 17:00 records the Thu 13:00 miss; Mon 23 13:00 ends `stopped`/`done`; data/state untouched. A wrong reading (M08 fixture without the login quote → still downgraded) gives a failing slot and a non-zero exit from the CLI helper | `lib/verify.ts`, `scripts/verify.ts` |
+
+## 5. Acceptance criteria
+
+From spec §14:
+- [ ] `npm run verify` matches the answer key for M01–M11. Proven by: `npm run verify` prints 17 PASS rows and exits 0; `tests/verify.test.ts` green
+- [ ] Verify can fail. Proven by: the tampered-reading test reports a mismatch and a non-zero exit
+- [ ] Moment 5 works in code. Proven by: R12/R13 tests: v2 `in_review` while v1 runs; approval stops v1 `superseded`
+- [ ] Verify leaves the user's state alone. Proven by: test comparing `data/state` (or a stand-in) before and after; the replay uses a temp dir
+- [ ] Open items resolved. Proven by: spec §16 marks the approval gate and the v2 file resolved
+
+Always:
+- [ ] `npm test`, `npm run typecheck`, `npm run lint`, `npm run verify` green
+- [ ] Every rule in scope has a test titled with its ID, committed with or before its code. Proven by: `git log`, test titles
+- [ ] Decisions recorded as ADRs with spec updates, each batch with its own docs. Proven by: ADR 0034, spec diff per commit
+- [ ] merge-reviewer: PASS
+
+## 6. Verification (at close, before merge-reviewer)
+
+| Check | Command or action | Result |
+|---|---|---|
+| Unit tests | `npm test` | … |
+| Types | `npm run typecheck` | … |
+| Lint | `npm run lint` | … |
+| Answer key | `npm run verify` | … |
+| Container (`lib/`, `scripts/` changed) | rebuild; `docker compose up` serves :3000; `docker compose run --rm app npm test`; `docker compose run --rm app npm run verify` | … |
+| Each acceptance criterion | its "proven by" check from §5 | … |
+
+## 7. Open items
+
+- **Edit form, diff and Approve button (M8):** call `proposeVersion` and `approveVersion`; Leo's edit can load `data/seed/versions/H-001.v2.json`.
+- **Real reader (M7):** `HAWK_AI=real npm run verify`; explain any differences.
