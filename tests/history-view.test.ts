@@ -403,6 +403,20 @@ describe("buildHistoryView: R38 alert visibility", () => {
       }),
     ).toThrow();
   });
+
+  it("history: an unknown block id throws a plain Error naming the block", () => {
+    const build = () =>
+      buildHistoryView({
+        blockId: "H-999",
+        blocks: entriesOf(SEED_DIR),
+        history: emptyHistory(),
+        people: people(),
+        now: new Date("2026-11-16T17:00:00+08:00"),
+        viewerId: "u_maya",
+      });
+    expect(build).toThrow(Error);
+    expect(build).toThrow(/H-999/);
+  });
 });
 
 describe("buildHistoryView: crafted histories", () => {

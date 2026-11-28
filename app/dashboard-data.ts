@@ -5,7 +5,7 @@ import { readClock } from "@/lib/clock";
 import { buildDashboard, type DashboardBlockEntry, type DashboardView } from "@/lib/dashboard";
 import { upcomingSlots } from "@/lib/dev";
 import { readHistory } from "@/lib/history";
-import type { Block, History } from "@/lib/schemas";
+import type { Block, History, Person } from "@/lib/schemas";
 import { loadPeople } from "@/lib/worker";
 
 // The dashboard's page loader (spec §11, ADR 0035): the one place the page
@@ -36,8 +36,13 @@ function rawOf(stateDir: string, file: string): unknown {
   }
 }
 
+/** Every block file in state with its parse (or null) and raw JSON, as the view-models take them. */
+export function readBlockEntries(stateDir: string): DashboardBlockEntry[] {
+  return readBlocks(stateDir).map(({ file, block }) => ({ file, block, raw: rawOf(stateDir, file) }));
+}
+
 /** One history per block id, read against that id's highest parsed version (R14). */
-function readHistories(stateDir: string, blocks: Block[]): Record<string, History> {
+export function readHistories(stateDir: string, blocks: Block[]): Record<string, History> {
   const highest = new Map<string, Block>();
   for (const block of blocks) {
     const current = highest.get(block.id);
@@ -51,6 +56,11 @@ function readHistories(stateDir: string, blocks: Block[]): Record<string, Histor
 /** "Maya Tan" with role manager → "Maya (manager)" (spec §3). */
 const viewerLabel = (name: string, role: string): string => `${name.split(" ")[0] ?? name} (${role})`;
 
+/** The "Viewing as" choices: the people who use Hawk. */
+export function viewerOptions(people: Person[]): ViewerOption[] {
+  return people.filter((p) => p.uses_hawk).map((p) => ({ id: p.id, label: viewerLabel(p.name, p.role) }));
+}
+
 /** Reads the state and builds the dashboard for the viewer in `viewerCookie` (missing or unknown means Maya). */
 export function loadDashboard(
   env: Record<string, string | undefined>,
@@ -63,11 +73,7 @@ export function loadDashboard(
   const now = readClock(stateDir);
   const demo = isDemo(env);
 
-  const entries: DashboardBlockEntry[] = readBlocks(stateDir).map(({ file, block }) => ({
-    file,
-    block,
-    raw: rawOf(stateDir, file),
-  }));
+  const entries = readBlockEntries(stateDir);
   const parsed = entries.map((e) => e.block).filter((b): b is Block => b !== null);
 
   const view = buildDashboard({
@@ -82,7 +88,7 @@ export function loadDashboard(
   return {
     view,
     demo,
-    viewers: people.filter((p) => p.uses_hawk).map((p) => ({ id: p.id, label: viewerLabel(p.name, p.role) })),
+    viewers: viewerOptions(people),
     slots: upcomingSlots({ stateDir }),
   };
 }

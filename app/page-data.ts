@@ -1,0 +1,176 @@
+import { loadWednesdayEdit, viewerFrom } from "@/lib/actions";
+import { appDirs } from "@/lib/app-env";
+import { blockVersions, readRawBlock } from "@/lib/blocks";
+import { readClock } from "@/lib/clock";
+import { diffBlocks, type FieldChange } from "@/lib/diff";
+import { readHistory } from "@/lib/history";
+import { buildHistoryView, buildThreadView, type HistoryView, type ThreadView } from "@/lib/history-view";
+import { lintBlock, type LintReason } from "@/lib/lint";
+import { loadChat } from "@/lib/reader";
+import type { Block, Person } from "@/lib/schemas";
+import { loadPeople } from "@/lib/worker";
+import { readBlockEntries, viewerOptions, type ViewerOption } from "@/app/dashboard-data";
+
+// Page loaders for the history, thread, edit and review pages (spec §11, ADR
+// 0035): the one place those pages read files. Each reads the clock for `now`
+// (ADR 0009) and hands the data to the pure view-models in lib/. Server only;
+// call them on every request.
+
+type Env = Record<string, string | undefined>;
+
+/** What every page needs: the folders, the people, the viewer, the simulated time. */
+export type PageContext = {
+  seedDir: string;
+  stateDir: string;
+  people: Person[];
+  viewer: Person;
+  viewers: ViewerOption[];
+  now: Date;
+};
+
+/** The folders, people, viewer (missing or unknown cookie means Maya) and `now` from the clock. */
+export function loadPageContext(env: Env, cwd: string, viewerCookie: string | undefined): PageContext {
+  const { seedDir, stateDir } = appDirs(env, cwd);
+  const people = loadPeople(seedDir);
+  return {
+    seedDir,
+    stateDir,
+    people,
+    viewer: viewerFrom(viewerCookie, people),
+    viewers: viewerOptions(people),
+    now: readClock(stateDir),
+  };
+}
+
+const isObject = (value: unknown): value is Record<string, unknown> =>
+  typeof value === "object" && value !== null && !Array.isArray(value);
+
+const stringOrNull = (value: unknown): string | null => (typeof value === "string" ? value : null);
+
+/** The parsed versions of `blockId` in state, ascending by version. */
+function parsedVersions(stateDir: string, blockId: string): Block[] {
+  return readBlockEntries(stateDir)
+    .map((entry) => entry.block)
+    .filter((block): block is Block => block !== null && block.id === blockId)
+    .sort((a, b) => a.version - b.version);
+}
+
+/**
+ * The history page's view, or null when no version of `blockId` parses (an
+ * unknown id, or only an invalid draft such as H-002): the page then 404s.
+ */
+export function loadHistoryPage(ctx: PageContext, blockId: string): HistoryView | null {
+  const versions = parsedVersions(ctx.stateDir, blockId);
+  const highest = versions.at(-1);
+  if (highest === undefined) return null;
+  return buildHistoryView({
+    blockId,
+    blocks: readBlockEntries(ctx.stateDir),
+    history: readHistory(ctx.stateDir, highest),
+    people: ctx.people,
+    now: ctx.now,
+    viewerId: ctx.viewer.id,
+  });
+}
+
+/** The thread viewer's view: messages up to `now`, or forbidden, or not found. */
+export function loadThreadPage(ctx: PageContext, threadId: string): ThreadView {
+  return buildThreadView({ threadId, chat: loadChat(ctx.seedDir), people: ctx.people, now: ctx.now });
+}
+
+export type EditPageData = {
+  blockId: string;
+  latest: number;
+  /** The latest version's title, or null if it has none. */
+  title: string | null;
+  /** The textarea's starting JSON. */
+  json: string;
+  /** Where `json` came from. */
+  source: "latest" | "wednesday";
+  /** The seed has a prepared Wednesday edit for this block. */
+  hasWednesday: boolean;
+};
+
+/**
+ * The latest version's raw JSON made into the next draft: version latest + 1,
+ * status `in_review`, approval and stop reason cleared. Key order is kept.
+ * Only a starting point; `proposeVersion` still checks everything on save.
+ */
+function nextDraftJson(raw: unknown, latest: number): string {
+  if (!isObject(raw)) return JSON.stringify(raw ?? null, null, 2);
+  const draft = { ...raw, version: latest + 1, status: "in_review", approved_by: null, approved_at: null, stop_reason: null };
+  return JSON.stringify(draft, null, 2);
+}
+
+/**
+ * The edit page's data, or null for a block with no version in state. With
+ * `load` = "wednesday" and a prepared edit in the seed, the textarea starts
+ * from it (`loadWednesdayEdit`); otherwise from the latest version as the next draft.
+ */
+export function loadEditPage(ctx: PageContext, blockId: string, load: string | undefined): EditPageData | null {
+  const latest = blockVersions(ctx.stateDir, blockId).at(-1);
+  if (latest === undefined) return null;
+
+  let wednesday: string | null = null;
+  try {
+    wednesday = loadWednesdayEdit(ctx.seedDir, blockId);
+  } catch {
+    wednesday = null;
+  }
+
+  const raw = readRawBlock(ctx.stateDir, blockId, latest);
+  const title = isObject(raw) ? stringOrNull(raw.title) : null;
+  if (load === "wednesday" && wednesday !== null) {
+    return { blockId, latest, title, json: wednesday, source: "wednesday", hasWednesday: true };
+  }
+  return { blockId, latest, title, json: nextDraftJson(raw, latest), source: "latest", hasWednesday: wednesday !== null };
+}
+
+export type ReviewPageData = {
+  blockId: string;
+  version: number;
+  title: string | null;
+  /** The raw `status` (e.g. `in_review`), or null if the file has none. */
+  status: string | null;
+  stopReason: string | null;
+  /** Lint at `now` on the raw JSON (R1–R9). */
+  lint: LintReason[];
+  /** The field diff against the version this one would replace; null when there is none (v1). */
+  compare: { against: number; changes: FieldChange[] } | null;
+  /** The version's JSON, shown when there is nothing to compare against. */
+  json: string;
+  /** The highest other live version: the one approval would stop. */
+  liveVersion: number | null;
+};
+
+/**
+ * The review page's data, or null when `blockId` v`version` is not in state.
+ * The diff is against the version it would replace: for a version in review,
+ * the highest other live one; else (or with none live) the highest earlier one.
+ */
+export function loadReviewPage(ctx: PageContext, blockId: string, version: number): ReviewPageData | null {
+  const raw = readRawBlock(ctx.stateDir, blockId, version);
+  if (raw === undefined) return null;
+
+  const versions = parsedVersions(ctx.stateDir, blockId);
+  const self = versions.find((b) => b.version === version);
+  const live = versions.filter((b) => b.status === "live" && b.version !== version).at(-1);
+  const status = isObject(raw) ? stringOrNull(raw.status) : null;
+  const previous = versions.filter((b) => b.version < version).at(-1);
+  const against = (status === "in_review" ? live : undefined) ?? previous;
+
+  return {
+    blockId,
+    version,
+    title: isObject(raw) ? stringOrNull(raw.title) : null,
+    status,
+    stopReason: isObject(raw) ? stringOrNull(raw.stop_reason) : null,
+    lint: lintBlock(raw, { now: ctx.now, people: ctx.people }),
+    compare:
+      self !== undefined && against !== undefined
+        ? { against: against.version, changes: diffBlocks(against, self) }
+        : null,
+    json: JSON.stringify(raw, null, 2),
+    liveVersion: live?.version ?? null,
+  };
+}

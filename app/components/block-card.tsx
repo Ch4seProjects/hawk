@@ -26,9 +26,10 @@ function ProofLine({ proof }: { proof: Pick<CardProof, "quote" | "author" | "at"
         {formatTime(proof.at)}
       </time>{" "}
       ·{" "}
-      <Link href={proof.link} className="font-medium text-ink underline underline-offset-2">
+      {/* A plain link (full load), so the thread page's CSS :target highlight applies on arrival. */}
+      <a href={proof.link} className="font-medium text-ink underline underline-offset-2">
         {proofLabel(proof.link)}
-      </Link>
+      </a>
     </p>
   );
 }

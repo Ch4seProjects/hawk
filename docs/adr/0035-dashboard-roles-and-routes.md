@@ -120,6 +120,41 @@ Milestone 8 makes all seven demo moments clickable at `http://localhost:3000`. T
   - Field order comes from `BlockSchema`'s shape.
   - **Known gap:** a list that is only reordered gives no entry. R15 reads sources in first-listed order, so a reorder-only edit to `sources` would not show in the review diff. The demo's edit adds and removes, so it is not affected.
 
+### Decided during the E and F pages (for review at the milestone check-in)
+
+- **Loaders:** `app/page-data.ts` is the one place these pages read files. `loadPageContext(env, cwd, viewerCookie)` gives the seed and state folders, people, the viewer (`viewerFrom`, so unknown means Maya), the "Viewing as" options and `now` from the clock. `loadHistoryPage`, `loadThreadPage`, `loadEditPage` and `loadReviewPage` build on it. `app/dashboard-data.ts` now exports `readBlockEntries`, `readHistories` and `viewerOptions` for reuse.
+- **Page frame:** `PageShell` has the dashboard's header (wordmark, Viewing as, simulated time) without the dev panel. Then "Back to dashboard", the page title and one meta line (e.g. "H-001 · v2 · in review").
+- **Wrong role:** the edit page (not the coordinator) and the review page (not the manager) show a short notice instead of the form: "Only the coordinator can edit blocks. Switch 'Viewing as' …" / "Only the manager can approve. …". No disabled controls. The Server Actions still check the role.
+- **History page:**
+  - 404 when no version of the id parses (an unknown id, or only an invalid draft such as H-002).
+  - Title is the history view's title; meta "H-001 · history". Empty timeline: "No checks have run yet. …".
+  - Each observation shows two boxes. "AI read": item, value, quote; or "No valid reading: the AI output failed the schema." when all three are null. "Code decided": a verdict pill with the verdict written out, "· did not count" for rejected, duplicate and unclear, the reason and the stored value.
+  - Check rows list blocked sources ("Source T-103 blocked"). Missed rows show "Check missed: <slot>" and "Recorded at <time>".
+- **Proof links** are plain `<a>` (a full page load), not Next `<Link>`, on cards and in the timeline. So the thread page's CSS `:target` highlight applies on arrival.
+- **Thread viewer:**
+  - The linked message is highlighted with CSS `:target`: a left accent border plus the text "· Linked message", so it is not colour only. No JavaScript.
+  - Meta "T-101 · messages up to <now>". No messages by `now`: "No messages in this thread by <now>."
+  - Not found: the title is the id, then "This thread was not found in the chat. Hawk has no messages to show for it."
+  - Forbidden: "Hawk can't read this thread (forbidden), so no messages are shown."
+- **Edit page (changes decision 3):**
+  - The textarea starts from the latest version made into the next draft: `version` = latest + 1, `status` `in_review`, `approved_by`, `approved_at` and `stop_reason` null, key order kept. It is only a starting point; `proposeVersion` still checks everything on save.
+  - "Load Wednesday edit" is a plain link to `/blocks/[id]/edit?load=wednesday`, so it works without JavaScript. It shows only when the seed has a prepared edit for that block. Once loaded, a "Start from vN instead" link goes back.
+  - Meta "H-001 · latest v1 · this saves v2". 404 for a block with no version in state.
+  - The form is controlled, so the coordinator's text survives a refused save. A refusal shows "Not saved: <error>" plus lint reasons if any (`role="alert"`).
+  - On success: "Saved as vN, waiting for approval", the lint result, "The manager can approve it only once lint has no problems." when lint has problems, and links to the dashboard and history.
+- **Review page (refines decision 4):**
+  - 404 when the version param is not a positive integer, or that block version is not in state.
+  - The diff is against the version it would replace. For a version `in_review`: the highest other `live` version. Otherwise, or with none live: the highest earlier parsed version.
+  - With nothing to compare (v1) it shows the whole JSON and "There is no earlier version to compare with, so here is the whole block."
+  - Lint runs at `now` on the raw JSON: "Lint: no problems" or "Lint: N problems" with each reason.
+  - "Approve vN" shows only for a version `in_review`. Any other status reads "This version is <status>. Only a version in review can be approved." The status text is "stopped (<reason>)" for a stopped version, else the card wording.
+  - No field changes: "No field changes apart from version and status."
+  - Diff rendering: list fields show "+ added" / "− removed" lines. `items.<name>` shows Before and After JSON ("No such item: this adds it." / "… removes it."). Other fields show Before and After values.
+- **Approve dialog:** a refusal from `approveAction` closes the dialog and shows "Not approved: <error>" beside the button (`role="alert"`). Success redirects to `/` (batch D).
+- **Shared lint list:** `LintReasonList` and `LintResult` (`app/components/lint-result.tsx`) are used by the Drafts card, the edit page and the review page.
+- **Files:** `app/page-data.ts`; `app/blocks/[id]/page.tsx`, `app/blocks/[id]/edit/page.tsx`, `app/blocks/[id]/review/[version]/page.tsx`, `app/threads/[id]/page.tsx`. `app/components/`: `page-shell`, `timeline`, `field-diff`, `edit-form`, `approve-dialog`, `lint-result`; `ArrowLeftIcon` in `icons`.
+- **Tests:** `tests/history-view.test.ts` gains "history: an unknown block id throws a plain Error naming the block". The pages themselves are covered by the ux-reviewer and the browser walk-through (decision 16), not unit tests.
+
 ## Alternatives considered
 
 - **`request` as the card title:** it is the manager's exact words, stored once and never edited (R12), so the coordinator could not give the card a short label of their own.

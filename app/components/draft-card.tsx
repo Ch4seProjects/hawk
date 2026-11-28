@@ -1,3 +1,4 @@
+import { LintReasonList } from "@/app/components/lint-result";
 import type { Draft } from "@/lib/dashboard";
 
 // A draft on the coordinator's Drafts list (R9, moment 1): title, id, version
@@ -19,17 +20,7 @@ export function DraftCard({ draft }: { draft: Draft }) {
       {count > 0 ? (
         <>
           <hr className="border-0 border-t border-dashed border-line" />
-          <ul className="flex flex-col gap-2" aria-label="Lint problems">
-            {draft.reasons.map((reason, index) => (
-              <li key={`${reason.rule}-${reason.field}-${index}`} className="flex flex-wrap items-baseline gap-x-2 gap-y-1">
-                <span className="rounded-full border border-line px-2 py-0.5 text-meta font-semibold text-ink tabular-nums">
-                  {reason.rule}
-                </span>
-                <code className="text-meta text-ink-muted">{reason.field}</code>
-                <span className="max-w-prose text-body text-ink">{reason.message}</span>
-              </li>
-            ))}
-          </ul>
+          <LintReasonList reasons={draft.reasons} />
         </>
       ) : null}
     </article>
