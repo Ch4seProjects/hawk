@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import path from "node:path";
 import { describe, it, expect } from "vitest";
 import { z } from "zod";
-import { AnswerKeySchema, BlockSchema, MessageSchema, type Block, type ChatMessage } from "@/lib/schemas";
+import { AnswerKeySchema, AnswerKeySlotSchema, BlockSchema, MessageSchema, type Block, type ChatMessage } from "@/lib/schemas";
 
 // docs/answer-key.json, per check slot (ADR 0025, plan §3.1), checked against spec §12.
 
@@ -114,6 +114,8 @@ const minimalSlot = (overrides: Obj = {}): Obj => ({
   stuck: false,
   status_after: "live",
   events_after: [],
+  // M4 (ADR 0030): a check with a blocked source is partial.
+  check_status: "partial",
   ...overrides,
 });
 const minimalKey = (overrides: Obj = {}): Obj => ({
@@ -141,6 +143,7 @@ describe("AnswerKeySchema", () => {
       alerts: [],
       blocked_sources: [],
       stuck: null,
+      check_status: null,
     });
     expect(AnswerKeySchema.safeParse(minimalKey({ slots: [skipped] })).success).toBe(true);
   });
@@ -221,6 +224,23 @@ describe("AnswerKeySchema", () => {
   it("schema: rejects a bad status_after", () => {
     const slot = minimalSlot({ status_after: "done" });
     expect(AnswerKeySchema.safeParse(minimalKey({ slots: [slot] })).success).toBe(false);
+  });
+
+  it("R17: a slot without check_status fails (ADR 0030, ADR 0025 amended)", () => {
+    const slot = minimalSlot();
+    delete slot.check_status;
+    expect(AnswerKeySchema.safeParse(minimalKey({ slots: [slot] })).success).toBe(false);
+    expect(AnswerKeySlotSchema.safeParse(slot).success).toBe(false);
+  });
+
+  it.each(["ok", "partial", null])("R17: AnswerKeySlotSchema accepts check_status %s", (status) => {
+    const result = AnswerKeySlotSchema.safeParse(minimalSlot({ check_status: status }));
+    expect(result.success, JSON.stringify(result.error?.issues)).toBe(true);
+    expect(result.data?.check_status).toBe(status);
+  });
+
+  it.each(["blocked", "failed", "OK", ""])("R17: AnswerKeySlotSchema rejects check_status %j", (status) => {
+    expect(AnswerKeySlotSchema.safeParse(minimalSlot({ check_status: status })).success).toBe(false);
   });
 });
 
@@ -459,6 +479,28 @@ describe("docs/answer-key.json", () => {
       }
     }
     expect(key.slots.at(-1)?.at).toBe(LAST);
+  });
+
+  it("R17: check_status is partial Mon 16 09:00 to Wed 18 13:00, null for the skipped Thu 19 13:00, ok for the rest", () => {
+    const partial = SLOT_TIMES.slice(0, 8);
+    expect(partial.at(-1)).toBe(sgt("18", "13:00"));
+    const expected = Object.fromEntries(
+      SLOT_TIMES.map((at) => [at, partial.includes(at) ? "partial" : at === SKIPPED ? null : "ok"]),
+    );
+    const actual = Object.fromEntries(loadKey().slots.map((s) => [s.at, s.check_status]));
+    expect(actual).toEqual(expected);
+  });
+
+  it("R17: check_status is null exactly when the slot did not run", () => {
+    for (const slot of loadKey().slots) {
+      expect(slot.check_status === null, slot.at).toBe(!slot.run);
+    }
+  });
+
+  it("R17: a run slot is partial exactly when it has a blocked source", () => {
+    for (const slot of loadKey().slots.filter((s) => s.run)) {
+      expect(slot.check_status, slot.at).toBe(slot.blocked_sources.length > 0 ? "partial" : "ok");
+    }
   });
 
   it("answer-key: no slot repeats an alert, and no value_changed alert comes from a slot with only duplicate or rejected readings", () => {
