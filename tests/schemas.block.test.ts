@@ -495,6 +495,23 @@ describe("BlockSchema title", () => {
     expect(result.data?.title).toBe(title);
   });
 
+  // Confirmed by the user at the M8 check-in (2026-11-29): a blank title is no title.
+  it.each([
+    ["one space", " "],
+    ["spaces", "   "],
+    ["a tab and a newline", "\t\n"],
+  ])("schema: rejects a title that is only whitespace (%s)", (_label, title) => {
+    const result = BlockSchema.safeParse(block({ title }));
+    expect(result.success).toBe(false);
+    expect(issuePaths(result)).toContainEqual(["title"]);
+  });
+
+  it("schema: accepts a title with text and surrounding spaces, and returns it unchanged", () => {
+    const result = BlockSchema.safeParse(block({ title: " Apps follow-up " }));
+    expect(result.success).toBe(true);
+    expect(result.data?.title).toBe(" Apps follow-up ");
+  });
+
   it.each([
     ["a number", 7],
     ["null", null],
