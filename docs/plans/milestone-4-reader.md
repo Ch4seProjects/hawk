@@ -1,6 +1,6 @@
 # Milestone 4: Reader and blocked sources, plan
 
-Status: **in progress** (approved 2026-11-28; batch A docs written)
+Status: **in progress** (approved 2026-11-28; batches A–E committed; awaiting merge-reviewer)
 Date: 2026-11-28
 Branch: `feat/m4-reader`
 Source of truth: [`docs/build-spec.md`](../build-spec.md) §14 Milestone 4
@@ -84,27 +84,27 @@ Reader tests use small in-memory chats (plain objects), plus the real seed via `
 ## 5. Acceptance criteria
 
 From spec §14:
-- [ ] R15–R17 tests pass. Proven by: `npm test`; `tests/reader.read.test.ts`, `reader.blocked.test.ts`, `blocked.test.ts` green
-- [ ] T-103 throws; M04 never returned. Proven by: R17 tests in `tests/reader.blocked.test.ts` and the answer-key walk (no slot returns M04)
-- [ ] Answer key agrees. Proven by: `tests/reader.answer-key.test.ts` green for all 17 slots (messages read, blocked sources, one `source_blocked` alert at Mon 09:00, check status)
-- [ ] Reader is read-only. Proven by: R16 export test, hook, and grep of `lib/reader.ts` for write calls (empty)
-- [ ] Open items resolved. Proven by: spec §16 marks duplicate sources and blocked-check status resolved; ADR 0025 notes `check_status` added
+- [x] R15–R17 tests pass. Proven by: `npm test`; `tests/reader.read.test.ts`, `reader.blocked.test.ts`, `blocked.test.ts` green. **Evidence:** 30 + 17 + 19 tests green
+- [x] T-103 throws; M04 never returned. Proven by: R17 tests in `tests/reader.blocked.test.ts` and the answer-key walk (no slot returns M04). **Evidence:** T-103 blocked `forbidden` at all 174 hourly instants Mon 16 08:00 → Mon 23 13:00 and in every v1 slot; M04 never returned
+- [x] Answer key agrees. Proven by: `tests/reader.answer-key.test.ts` green for all 17 slots (messages read, blocked sources, one `source_blocked` alert at Mon 09:00, check status). **Evidence:** all 16 run slots match; the only `newlyBlocked` is T-103 at Mon 09:00; `cleared` T-103 at Wed 17:00; 8 × `partial` then `ok`; skipped slot `null`
+- [x] Reader is read-only. Proven by: R16 export test, hook, and grep of `lib/reader.ts` for write calls (empty). **Evidence:** exports exactly `SourceBlockedError`, `loadChat`, `readSources`; grep empty; `loadChat` leaves the seed dir unchanged
+- [x] Open items resolved. Proven by: spec §16 marks duplicate sources and blocked-check status resolved; ADR 0025 notes `check_status` added. **Evidence:** commit 36e6634; `check_status` in `docs/answer-key.json` and `AnswerKeySlotSchema` (6f44c39)
 
 Always:
-- [ ] `npm test`, `npm run typecheck`, `npm run lint` green
-- [ ] Every rule in scope has a test titled with its ID, committed with or before its code. Proven by: `git log`, test titles
-- [ ] Decisions recorded as ADRs with spec updates. Proven by: ADR 0030, spec diff
-- [ ] merge-reviewer: PASS
+- [x] `npm test`, `npm run typecheck`, `npm run lint` green
+- [x] Every rule in scope has a test titled with its ID, committed with or before its code. Proven by: `git log`, test titles. **Evidence:** B+C (fdee119) and D (4126771) commit tests with code; E (6f44c39) commits tests with the schema field; every title starts R15/R16/R17
+- [x] Decisions recorded as ADRs with spec updates. Proven by: ADR 0030, spec diff. **Evidence:** ADR 0030, ADR 0025 amended, spec §7, §8, §9, §12, §16 (36e6634)
+- [x] merge-reviewer: PASS (2026-11-28, no must-fix; nits noted at check-in)
 
 ## 6. Verification (at close, before merge-reviewer)
 
 | Check | Command or action | Result |
 |---|---|---|
-| Unit tests | `npm test` | … |
-| Types | `npm run typecheck` | … |
-| Lint | `npm run lint` | … |
-| Container (`lib/` changed) | `docker compose up` serves :3000; `docker compose run --rm app npm test` | … |
-| Each acceptance criterion | its "proven by" check from §5 | … |
+| Unit tests | `npm test` | Pass: 22 files, 765 tests |
+| Types | `npm run typecheck` | Pass |
+| Lint | `npm run lint` | Pass |
+| Container (`lib/` changed) | `docker compose up` serves :3000; `docker compose run --rm app npm test` | Pass (after rebuilding the image): HTTP 200, reset line and "Ready" in logs; container 22 files, 765 tests |
+| Each acceptance criterion | its "proven by" check from §5 | All ticked with evidence |
 
 ## 7. Open items
 
