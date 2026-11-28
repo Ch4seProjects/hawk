@@ -198,7 +198,7 @@ All variables are documented in `.env.example`. `.env` is git-ignored and passed
 | `T-102` | #mobile-qa | `allowed` |
 | `T-103` | #leads-private | **`forbidden`** (reader throws `SourceBlockedError`) |
 
-Each thread stores `access: "allowed" | "forbidden"`; the reader throws `SourceBlockedError` for `forbidden`, simulating an API 403 ([ADR 0024](adr/0024-thread-access-in-seed.md)).
+Each thread stores `access: "allowed" | "forbidden"`; the reader throws `SourceBlockedError` for `forbidden`, simulating an API 403 ([ADR 0024](adr/0024-thread-access-in-seed.md)). A thread ID not in `threads.json` throws the same error with `reason: "not_found"` ([ADR 0030](adr/0030-reader-and-blocked-sources.md)).
 
 ### Message (`data/seed/messages.json`)
 
@@ -331,7 +331,7 @@ docs/adr/                 template.md, 0001-…md (architecture decision records
 docs/plans/               milestone-N-<slug>.md (one plan per milestone)
 ```
 
-Layout confirmed in Milestone 0: [ADR 0015](adr/0015-folder-layout-and-tooling.md) (amended in Milestone 1 for `lib/schemas/`). No `src/` directory. `lib/sgt.ts` (`sgtDate(now)`, the `YYYY-MM-DD` date in Asia/Singapore) was added in Milestone 2 ([ADR 0027](adr/0027-lint-rule-details.md)). Milestone 3 adds `lib/schedule.ts` (pure, no `fs`), `lib/clock.ts` (`readClock`, `writeClock`; file I/O only) and, in `lib/sgt.ts`, `toSgtIso(date)` plus a Singapore ISO-weekday helper ([ADR 0028](adr/0028-schedule-and-clock.md)).
+Layout confirmed in Milestone 0: [ADR 0015](adr/0015-folder-layout-and-tooling.md) (amended in Milestone 1 for `lib/schemas/`). No `src/` directory. `lib/sgt.ts` (`sgtDate(now)`, the `YYYY-MM-DD` date in Asia/Singapore) was added in Milestone 2 ([ADR 0027](adr/0027-lint-rule-details.md)). Milestone 3 adds `lib/schedule.ts` (pure, no `fs`), `lib/clock.ts` (`readClock`, `writeClock`; file I/O only) and, in `lib/sgt.ts`, `toSgtIso(date)` plus a Singapore ISO-weekday helper ([ADR 0028](adr/0028-schedule-and-clock.md)). Milestone 4 adds `lib/reader.ts` (`SourceBlockedError`, `loadChat`, `readSources`; read-only) and `lib/blocked.ts` (`blockedSourceChanges`, `checkStatus`; pure) ([ADR 0030](adr/0030-reader-and-blocked-sources.md)).
 
 ---
 
@@ -361,9 +361,9 @@ Lint is a pure function, `lintBlock(raw, { now, people })`, that never throws an
 
 ### Reader (code)
 
-- **R15** The reader fetches only thread IDs in the block's `sources`, only messages with `timestamp <= now` and newer than `last_seen` for that thread.
-- **R16** The reader is read-only: the module exposes no write, edit or send function.
-- **R17** An unreadable source raises `SourceBlockedError`. Code records it as **blocked**, alerts **once** (first failure), and never records it as "no change". It stays blocked on the card until it reads successfully or is removed by a new version.
+- **R15** The reader fetches only thread IDs in the block's `sources`, only messages with `timestamp <= now` and newer than `last_seen` for that thread. Each listed source is read once, in first-listed order. A thread's messages are sorted by `timestamp`, then `id`; "newer" means after the `last_seen` message in that order. `last_seen` null or missing means from the start. A `last_seen` ID that is not in the thread is an error, not a guess ([ADR 0030](adr/0030-reader-and-blocked-sources.md)).
+- **R16** The reader is read-only: the module exposes no write, edit or send function. It never advances `last_seen`; the worker does (R21).
+- **R17** An unreadable source raises `SourceBlockedError`, carrying `thread_id` and `reason`: `"forbidden"` (T-103) or `"not_found"` (an unknown thread, e.g. H-002's `T-104`; treated the same). One blocked source never stops the others. Code records it as **blocked**, alerts **once** (first failure), and never records it as "no change". It stays blocked on the card until it reads successfully or is removed by a new version. "Once" means once per episode, found by comparing with the last check's `blocked_sources`: a source that recovers and then fails again alerts again. A check with any blocked source has status `partial` ([ADR 0030](adr/0030-reader-and-blocked-sources.md)).
 
 ### AI step
 
@@ -393,7 +393,7 @@ Applied in this order; the first failure decides the verdict.
 
 - **R31** Done is decided by code from `done_when` only. When true → alert `done`, status `stopped`, reason `done`. Later checks skip the block.
 - **R32** If `now` is past `expires_on` → status `stopped`, reason `expired`, with an alert. "Past" means the Singapore date is after `expires_on` (`sgtDate(now) > expires_on`), so the block still runs on its last day ([ADR 0027](adr/0027-lint-rule-details.md)).
-- **R33** **Missed check**: an expected slot from `check_times` passed (plus 15 min grace) with no check at or after it → record in `missed_checks`, alert once, show last-checked in red until the next successful check. A slot is late only when `now` is **strictly after** slot + 15 min (Thu 13:00 is not late at 13:15:00, late at 13:15:01). Only slots after `since` count: `since` is the last check time, or the go-live time (`approved_at`) if the block has never been checked. The red last-checked time is live (`isLate`); the miss is written to history once, **at the next run** (`missedSlots(since = last check, now = run time)`), so the Thu 13:00 miss is recorded at the Thu 17:00 run ([ADR 0028](adr/0028-schedule-and-clock.md)).
+- **R33** **Missed check**: an expected slot from `check_times` passed (plus 15 min grace) with no check at or after it → record in `missed_checks`, alert once, show last-checked in red until the next successful check. A slot is late only when `now` is **strictly after** slot + 15 min (Thu 13:00 is not late at 13:15:00, late at 13:15:01). Only slots after `since` count: `since` is the last check time, or the go-live time (`approved_at`) if the block has never been checked. The red last-checked time is live (`isLate`); the miss is written to history once, **at the next run** (`missedSlots(since = last check, now = run time)`), so the Thu 13:00 miss is recorded at the Thu 17:00 run ([ADR 0028](adr/0028-schedule-and-clock.md)). A `partial` check counts as a check that ran: `since` is the last check of any status ([ADR 0030](adr/0030-reader-and-blocked-sources.md)).
 - **R34** Never invent a date or fact. Anything not tracked displays as "not recorded".
 - **R35** No item change for `stuck_after_days` check days → card shows "no change for N days" and moves to Needs attention. N counts the Singapore dates strictly after the date of the last item change, up to and including today, that are in the block's `check_times.days`; before any item changes, count from the go-live date. Stuck when N ≥ `stuck_after_days`; `stuck_after_days: 0` turns the check off. For H-001 (Mon–Fri, 2 days), last change Tue 17: Wed is 1, Thu is 2 (stuck), and Mon 23 after a Fri 20 change is 1 ([ADR 0029](adr/0029-stuck-by-check-days.md)).
 
@@ -445,6 +445,32 @@ interface MessageReader {
   - value not in allowed list → R24 `unclear`
   - `confirmed` from Kim → R27 rejects
   - `access_ready` with no login → R26 `claimed`
+
+### Chat reader (`lib/reader.ts`)
+
+Plain code, not the AI: it fetches the messages the AI step then reads one at a time (R15–R17). `lib/blocked.ts` decides what a blocked source means ([ADR 0030](adr/0030-reader-and-blocked-sources.md)).
+
+```ts
+class SourceBlockedError extends Error { thread_id: string; reason: "forbidden" | "not_found" }
+
+// lib/reader.ts (read-only; exports exactly these three)
+loadChat(seedDir: string): { threads: Thread[]; messages: ChatMessage[] }   // reads and zod-validates threads.json, messages.json
+readSources(chat, { sources: string[]; lastSeen: Record<string, string | null>; now: Date }): SourceResult[]   // pure
+
+type SourceResult =
+  | { thread_id: string; status: "ok"; messages: ChatMessage[] }
+  | { thread_id: string; status: "blocked"; reason: "forbidden" | "not_found" };
+
+// lib/blocked.ts (pure)
+blockedSourceChanges(previousBlocked: string[], results: SourceResult[]):
+  { blocked: string[]; newlyBlocked: string[]; cleared: string[] }
+checkStatus(input: { blockedSources: string[]; aiFailed: boolean }): "ok" | "partial"
+```
+
+- One result per listed source, deduplicated, in first-listed order.
+- `previousBlocked` is the last check's `blocked_sources`. `cleared` = previously blocked and now read ok or no longer listed (v2 drops T-103). Code alerts `source_blocked` once per `newlyBlocked`.
+- `checkStatus` is `partial` if any source is blocked or an AI call failed (R21), else `ok`.
+- The reader never advances `last_seen`. The worker (M5) does, and only past messages whose AI step succeeded (R21).
 
 ---
 
@@ -587,7 +613,7 @@ Week of **Mon 16 – Mon 23 Nov 2026** (fictional; all names, links and logins a
 
 Stored as machine-readable `docs/answer-key.json` and checked by `npm run verify`.
 
-The JSON is organised **per check slot**, not per message ([ADR 0025](adr/0025-answer-key-per-check-slot.md)): `block_id`, `start`, `start_events` (Maya's v1 approval at Mon 16 08:00, before the first slot), and 17 `slots` following "Check schedule and events" below. Each slot has `at`, `run` (false for the skipped Thu 13:00), `block_version`, `messages_read`, `observations` (per message: `message_id`, `item`, `verdict`, `stored_value`), `no_reading_messages`, `items_after`, `alerts` (type and item), `blocked_sources`, `missed_checks_new`, `stuck`, `status_after` and `events_after`. On the skipped Thu 13:00 slot no check runs, so `block_version` and `stuck` are both `null`. M07's entry is `rejected` (`confirm_requires_manager`) with `or_no_readings: true`, so either outcome above passes. Check `status` is left out until M4/M5. Confirmed in M3 (ADR 0028, 0029): the Thu 13:00 miss is recorded at the Thu 17:00 run, and `stuck` is true at Thu 09:00, Thu 17:00 and Fri 09:00; `tests/schedule.answer-key.test.ts` recomputes both for every slot.
+The JSON is organised **per check slot**, not per message ([ADR 0025](adr/0025-answer-key-per-check-slot.md)): `block_id`, `start`, `start_events` (Maya's v1 approval at Mon 16 08:00, before the first slot), and 17 `slots` following "Check schedule and events" below. Each slot has `at`, `run` (false for the skipped Thu 13:00), `block_version`, `messages_read`, `observations` (per message: `message_id`, `item`, `verdict`, `stored_value`), `no_reading_messages`, `items_after`, `alerts` (type and item), `blocked_sources`, `missed_checks_new`, `stuck`, `status_after` and `events_after`. On the skipped Thu 13:00 slot no check runs, so `block_version` and `stuck` are both `null`. M07's entry is `rejected` (`confirm_requires_manager`) with `or_no_readings: true`, so either outcome above passes. Each slot also has `check_status` (added in M4, [ADR 0030](adr/0030-reader-and-blocked-sources.md)): `"partial"` from Mon 16 09:00 through Wed 18 13:00 because T-103 is blocked, `"ok"` from Wed 18 17:00, and `null` for the skipped Thu 19 13:00. Confirmed in M3 (ADR 0028, 0029): the Thu 13:00 miss is recorded at the Thu 17:00 run, and `stuck` is true at Thu 09:00, Thu 17:00 and Fri 09:00; `tests/schedule.answer-key.test.ts` recomputes both for every slot.
 
 ### Check schedule and events
 
@@ -730,8 +756,8 @@ All resolved on 2026-11-27 (Milestone 0).
 - **Draft blocks on the dashboard (M8).** Whether and where `H-002` (status `draft`, fails lint) appears.
 - **Approval gate (M8).** Approve only a version that lints clean **and** parses with the strict `BlockSchema` ([ADR 0023](adr/0023-strict-block-schema-lint-reads-raw.md)); lint checks rules, not every field.
 - **Dry run before approval (M8, optional).** The brief's setup flow says "Block is checked: code: lint + dry run". A dry run runs the worker on a draft version against messages up to `now` with an empty history and shows what it *would* record and alert, saving nothing. Not in the brief's "What to build" list or the seven demo moments; build as a preview on the approve screen if time allows, otherwise name it in the write-up's "what I'd build next".
-- **Duplicate sources (M4).** Lint doesn't reject them; the reader reads each listed thread once.
-- **Check status when a source is blocked (M4/M5).** §7 has `status: "ok" | "partial"` plus `blocked_sources`; R21 makes AI failure `partial`, but nothing says whether a blocked source does. The answer key leaves check `status` out until decided ([ADR 0025](adr/0025-answer-key-per-check-slot.md)).
+- [x] **Duplicate sources (M4).** Resolved in M4: lint doesn't reject them; the reader reads each listed thread once, in first-listed order (R15, [ADR 0030](adr/0030-reader-and-blocked-sources.md)).
+- [x] **Check status when a source is blocked (M4/M5).** Resolved in M4: a check with any blocked source is `partial` and still counts as a check for R33; the answer key gains per-slot `check_status` (R17, [ADR 0030](adr/0030-reader-and-blocked-sources.md); ADR 0025 amended).
 - **Block v2 seed file for verify (M6).** The Wed edit (drop T-103, add a lookalike to `not_counted`) as a seed file. The answer key records the edit and approval as events for now ([ADR 0025](adr/0025-answer-key-per-check-slot.md)).
 - **`Observation.ai_value` for invalid AI output (M5).** R20 stores it as `unclear` with `invalid_ai_output`, so there may be no AI value; the schema currently requires a non-empty string.
 - **`ItemState.since` once a value is stored (M5).** Slot time or message timestamp; M1 test fixtures use slot times.
