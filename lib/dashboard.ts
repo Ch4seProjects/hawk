@@ -124,13 +124,14 @@ const display = (value: string): string => (value === NOT_RECORDED ? "not record
 
 const sgt = (iso: string): string => toSgtIso(new Date(iso));
 
-const nameOf = (people: Person[], id: string): string => people.find((p) => p.id === id)?.name ?? id;
+/** A person's display name, or the id itself if unknown. */
+export const nameOf = (people: Person[], id: string): string => people.find((p) => p.id === id)?.name ?? id;
 
 const highest = (blocks: Block[]): Block | undefined =>
   blocks.reduce<Block | undefined>((best, b) => (best === undefined || b.version > best.version ? b : best), undefined);
 
 /** The version a card is built from: highest live, else highest stopped, else highest in_review. Drafts never. */
-function cardVersion(versions: Block[]): { block: Block; status: CardStatus } | undefined {
+export function cardVersion(versions: Block[]): { block: Block; status: CardStatus } | undefined {
   for (const status of ["live", "stopped", "in_review"] as const) {
     const block = highest(versions.filter((b) => b.status === status));
     if (block) return { block, status };
@@ -285,7 +286,7 @@ function buildCard(
 const BLOCK_SUFFIX = /Block v(\d+)\.$/;
 
 /** The alert's block version: its observation's, else its check's, else the R37 text's "Block vN." */
-function alertVersion(alert: Alert, history: History): number | null {
+export function alertVersion(alert: Alert, history: History): number | null {
   if (alert.observation_ref !== undefined) {
     const matches = history.observations.filter((o) => o.message_id === alert.observation_ref);
     const found = matches.find((o) => o.item === alert.item) ?? matches[0];
@@ -319,10 +320,19 @@ function draftOf(entry: DashboardBlockEntry, ctx: { now: Date; people: Person[] 
 const byIdThenVersion = (a: { id: string; version: number }, b: { id: string; version: number }): number =>
   a.id < b.id ? -1 : a.id > b.id ? 1 : a.version - b.version;
 
+/** The viewer in `people`; throws, naming `caller`, if there is none. */
+export function findViewer(people: Person[], viewerId: string, caller: string): Person {
+  const viewer = people.find((p) => p.id === viewerId);
+  if (viewer === undefined) throw new Error(`${caller}: unknown viewer ${viewerId}.`);
+  return viewer;
+}
+
+/** R38: the viewer sees a block's alerts only if listed in its `visible_to`. */
+export const seesAlerts = (block: Block, viewerId: string): boolean => block.visible_to.includes(viewerId);
+
 /** Builds the dashboard for `viewerId` at `now` (spec §11, ADR 0035). Pure. */
 export function buildDashboard({ blocks, histories, people, now, viewerId, demo }: DashboardInput): DashboardView {
-  const viewer = people.find((p) => p.id === viewerId);
-  if (viewer === undefined) throw new Error(`buildDashboard: unknown viewer ${viewerId}.`);
+  const viewer = findViewer(people, viewerId, "buildDashboard");
 
   const byId = new Map<string, Block[]>();
   for (const { block } of blocks) {
@@ -354,7 +364,7 @@ export function buildDashboard({ blocks, histories, people, now, viewerId, demo 
   }
 
   const alerts = built
-    .filter(({ block }) => block.visible_to.includes(viewer.id))
+    .filter(({ block }) => seesAlerts(block, viewer.id))
     .flatMap(({ block, history }) =>
       history.alerts.map(
         (a): DashboardAlert => ({

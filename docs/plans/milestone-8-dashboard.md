@@ -81,6 +81,7 @@ Spec updates (documentation agent): §7 (Block `title`; seed titles), §3 (cooki
 | Path | Purpose |
 |---|---|
 | `lib/dashboard.ts` | Pure view-model: `buildDashboard({ blocks, histories, people, now, viewerId, demo })` → header, alerts, lists, cards, per-role actions |
+| `lib/history-view.ts` | Pure history timeline and thread view: `buildHistoryView`, `buildThreadView` |
 | `lib/diff.ts` | Pure field diff between two block versions |
 | `lib/schemas/block.ts`, `data/seed/blocks/*.json`, `data/seed/versions/H-001.v2.json` | `title` field and seed titles |
 | `lib/dev.ts` | Dev panel steps on a state dir: `runNext`, `skipNext`, `runUntil`, `reset` (time from the clock file, never real time); each returns the new alerts the viewer may see (R38), for the toasts |
@@ -92,7 +93,7 @@ Spec updates (documentation agent): §7 (Block `title`; seed titles), §3 (cooki
 | `app/blocks/[id]/page.tsx` | History timeline |
 | `app/blocks/[id]/edit/page.tsx`, `app/blocks/[id]/review/[version]/page.tsx` | Edit (coordinator), review and approve (manager) |
 | `app/threads/[id]/page.tsx` | Thread viewer |
-| `tests/dashboard.test.ts`, `tests/dashboard.moments.test.ts`, `tests/dev.test.ts`, `tests/actions.test.ts`, `tests/diff.test.ts` | Tests |
+| `tests/dashboard.test.ts`, `tests/dashboard.moments.test.ts`, `tests/dev.test.ts`, `tests/actions.test.ts`, `tests/history-view.test.ts`, `tests/diff.test.ts` | Tests |
 | `.claude/skills/design-system/SKILL.md` | Direction filled in (palette, font, radius, icons) |
 | `docs/adr/0035-dashboard-roles-and-routes.md`, `docs/adr/0036-design-direction.md` | New ADRs |
 
@@ -114,6 +115,8 @@ Each step: test-writer → test-runner (red, right reason) → code-writer → t
 | **D** `feat(ui): dashboard page, design tokens and dev panel` | 4 | (view-model already tested) | `globals.css` tokens, Inter, icons, layout, header, switcher, latest alerts, toasts (bottom-right), sections, cards, dev panel, `app/actions.ts`; design-system skill |
 | **E** `feat(ui): history page and thread viewer` | 5 | `history:` history timeline view-model (checks, observations with AI value beside verdict and reason, alerts, missed checks, each with version) and thread view, in `tests/history-view.test.ts` | `lib/history-view.ts` (`buildHistoryView`, `buildThreadView`), `app/blocks/[id]`, `app/threads/[id]` |
 | **F** `feat(ui): edit and review pages` | 6 | `diff:` v1 vs v2 lists `sources` (removed T-103) and `not_counted` (added one line) and nothing else; no earlier version → no diff | `lib/diff.ts`, edit and review pages, approve confirm dialog |
+
+**Change to batches E and F:** their logic is committed on its own first, as `feat(history): history timeline, thread view and diff`: `lib/history-view.ts`, `lib/diff.ts`, the helpers shared from `lib/dashboard.ts`, `tests/history-view.test.ts` and `tests/diff.test.ts`. The E and F pages follow in one commit, `feat(ui): history, thread, edit and review pages`. Decisions are in ADR 0035, "Decided during batches E and F logic".
 
 ## 5. Acceptance criteria
 

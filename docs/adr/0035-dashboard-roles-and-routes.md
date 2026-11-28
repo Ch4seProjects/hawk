@@ -78,6 +78,26 @@ Milestone 8 makes all seven demo moments clickable at `http://localhost:3000`. T
 - **No reader for reset:** `reset` and `upcomingSlots` need no reader or viewer, so the reset route works under `HAWK_AI=real` without fixtures or a key.
 - **Cookie in routes:** the routes read `hawk_viewer` from the `Cookie` header (`cookieValue` in `lib/actions.ts`), because Next's `cookies()` throws outside a Next request, e.g. in the route tests.
 
+### Decided during batches E and F logic (for review at the milestone check-in)
+
+`lib/history-view.ts` (`buildHistoryView`, `buildThreadView`) and `lib/diff.ts` (`diffBlocks`) are pure. They share `nameOf`, `cardVersion`, `alertVersion`, `findViewer` and `seesAlerts` with `lib/dashboard.ts`.
+
+- **Timeline:** oldest first by instant. Ties go check, observation, alert, missed, then history order. Observations sit at their message time, so M02 (Mon 10:02) comes before the Mon 13:00 check that read it.
+- **Times:** +08:00 ISO strings.
+- **Alert version:** the same derivation as the dashboard (`alertVersion`).
+- **Missed entry:** `at` is the slot; `recordedAt` is `detected_at`. `version` is set only when a check at `detected_at` exists (the Thu 13:00 miss: recorded Thu 17:00, version 2).
+- **R38:** only alerts are filtered. Checks, observations and missed entries are shown to every Hawk user.
+- **Unknown viewer and unknown blockId throw.** The history page checks first and calls `notFound()` for a 404. `now` is accepted but unused: the history only holds what has happened by `now`.
+- **Title and `visible_to`** come from the version the dashboard card uses (`cardVersion`). If no version makes a card (only `draft` or `paused`), the highest parsed version is used.
+- **Thread view:** messages with `timestamp <= now`, sorted by timestamp then id. This is a local copy of the reader's R15 sort, so `lib/reader.ts` keeps exactly its three runtime exports (R16). A forbidden thread gives `{ kind: "forbidden", name }` and never any messages (M04 is never shown). A thread not in `threads.json` gives `not_found`.
+- **Diff (`diffBlocks(older, newer)`):**
+  - Ignores lifecycle fields (`version`, `status`, `approved_by`, `approved_at`, `stop_reason`).
+  - An array gives one `list` entry: added in the newer block's order, removed in the older block's order.
+  - `items` is reported per item as `items.<name>`, with `from` null for an added item and `to` null for a removed one.
+  - Any other changed field, nested objects included, gives one `changed` entry.
+  - Field order comes from `BlockSchema`'s shape.
+  - **Known gap:** a list that is only reordered gives no entry. R15 reads sources in first-listed order, so a reorder-only edit to `sources` would not show in the review diff. The demo's edit adds and removes, so it is not affected.
+
 ## Alternatives considered
 
 - **`request` as the card title:** it is the manager's exact words, stored once and never edited (R12), so the coordinator could not give the card a short label of their own.
@@ -94,4 +114,4 @@ Milestone 8 makes all seven demo moments clickable at `http://localhost:3000`. T
 - `readBlocks` gives `null` for H-002 (it fails `BlockSchema`), so the Drafts section needs the raw file to lint.
 - README (M9) says the switcher stands in for login.
 - `.env.example` should list `HAWK_STATE_DIR` and `HAWK_SEED_DIR` (batch C).
-- Tests: `tests/dashboard.test.ts`, `tests/dashboard.moments.test.ts`, `tests/dev.test.ts`, `tests/dev.api.test.ts`, `tests/actions.test.ts`, `tests/diff.test.ts`, plus title tests in `tests/schemas.block.test.ts` and the seed tests.
+- Tests: `tests/dashboard.test.ts`, `tests/dashboard.moments.test.ts`, `tests/dev.test.ts`, `tests/dev.api.test.ts`, `tests/actions.test.ts`, `tests/history-view.test.ts`, `tests/diff.test.ts`, plus title tests in `tests/schemas.block.test.ts` and the seed tests.
