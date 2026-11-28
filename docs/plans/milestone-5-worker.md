@@ -25,7 +25,7 @@ Deadline context: submit by end of Sun 2026-11-29; demo Wed 2026-12-02
 | R32 | `sgtDate(now) > expires_on` → block `stopped` / `expired`, alert `expired`, nothing read | `tests/worker.test.ts` | `lib/worker.ts` |
 | R33 | At each run, `missedSlots(since = last check of any status, or approved_at)` → append to `missed_checks`, one `check_missed` alert per slot | `tests/worker.test.ts` | `lib/worker.ts` |
 | R10 | Only blocks with status `live` and `approved_by` set run | `tests/worker.test.ts` | `lib/worker.ts` |
-| R34 | `since` null while `not_recorded`; once stored, the message timestamp | `tests/apply.test.ts` | `lib/apply.ts` |
+| R34 | `since` null while `not_recorded`; once stored, the message timestamp of the reading that last changed the value (same value with new proof keeps `since`) | `tests/apply.test.ts` | `lib/apply.ts` |
 | R36 | Alerts only for events in `alert_on`, created by code; six events (adds `expired`) | `tests/apply.test.ts`, `tests/schemas.block.test.ts`, `tests/lint.items.test.ts` | `lib/apply.ts`, `lib/schemas/block.ts` |
 | R37 | Fixed template text: what changed, item, old → new, quote, author, time, proof link, block version | `tests/alerts.test.ts` | `lib/alerts.ts` |
 
@@ -37,7 +37,7 @@ All confirmed by the user on 2026-11-28 ("go with the leans, add expired as sixt
 |---|---|---|---|
 | 1 | R32 says "with an alert" but R36 has only five types (spec conflict) | Add **`expired`** as a sixth alert type: `AlertTypeSchema`, R8 lint (via the schema), R36, and H-001's `alert_on`. H-002 unchanged (still 7 lint reasons) | 0033 |
 | 2 | Invalid AI output (R20) | One observation per message with `verdict: "unclear"`, `reason: "invalid_ai_output"`, and `item`, `ai_value`, `quote` **null**; a schema refine allows null only for that reason | 0031 |
-| 3 | `ItemState.since` | The **message timestamp** of the reading that set the value (closes §16 item) | 0033 |
+| 3 | `ItemState.since` | The **message timestamp of the reading that last changed the value**; a same-value reading with new proof keeps `since` (closes §16 item) | 0033 |
 | 4 | Verdicts R28 doesn't name | `rejected` with reason `would_downgrade` (`claimed` over `access_ready`/`confirmed`) or `confirmed_is_final` (any other value over `confirmed`). No state change, no alert | 0032 |
 | 5 | Which result raises which alert | Accepted new value → `value_changed`; accepted `claimed` or `downgraded_to_claimed` → `claim_without_proof`; `duplicate`/`rejected`/`unclear` → none; each `newlyBlocked` → `source_blocked`; each newly missed slot → `check_missed`; done → `done`; expiry → `expired`. Each only if in `alert_on` | 0033 |
 | 6 | AI failure (R21) | Retries belong to the real reader (SDK, M7). The worker treats a throw as failed after retries: it stops that thread at the failed message (bookmark stays before it), other threads carry on, check `partial` (`checkStatus` `aiFailed`) | 0033 |
@@ -59,12 +59,12 @@ Also decided in planning (follow from the above; for review at the check-in):
 - **Links:** observation and proof `link` = `/threads/<thread_id>#<message_id>`.
 - **History:** `readHistory(stateDir, block)` returns a fresh history (items `not_recorded`, `since` null, empty lists, `last_seen` `{}`) if the file is missing, and never writes; it adds items the block has but the history lacks as `not_recorded` (R14 carry-over). `writeHistory` validates and refuses (throws, writes nothing) a write where any existing `observations`, `checks`, `missed_checks` or `alerts` entry is changed or removed by position (append-only); `last_seen` and `items` may change. One history per block ID, across versions (R14).
 - **Block files:** `readBlocks(stateDir)` → `[{ file, block | null }]` sorted by base name, null for bad JSON or a `BlockSchema` failure (H-002 draft). `writeBlock` validates and overwrites `blocks/<id>.v<version>.json` (status changes in place), touching nothing else.
-- **History and block file edge cases:** a stored `block_id` different from `block.id` throws; items a new version drops are kept in history (continuity) but not shown; a missing `blocks/` gives `[]` from `readBlocks`, and `writeBlock` needs `blocks/` to exist (`resetState` creates it). Decided during batch E (2026-11-28), for review at the milestone check-in; not yet confirmed by the user. ADR 0033.
+- **History and block file edge cases:** a stored `block_id` different from `block.id` throws; items a new version drops are kept in history (continuity) but not shown; a missing `blocks/` gives `[]` from `readBlocks`, and `writeBlock` needs `blocks/` to exist (`resetState` creates it). Decided during batch E; confirmed by the user on 2026-11-28. ADR 0033.
 - **Run order for one block:** R10 skip → R32 expiry → R33 missed slots → read (M4) → AI → checks → apply → R31 done → write check `{ at, block_version, status, blocked_sources }` → write block file if stopped.
 - **Alert text (R37):** e.g. `iPhone app: in_review → claimed. "Both apps are done!" (Kim Lee, Tue 17 Nov 11:30). Proof: /threads/T-101#M06. Block v1.` Times formatted with `timeZone: "Asia/Singapore"`; `not_recorded` shown as "not recorded" (R34).
-- **Same value, new proof (R36):** an accepted reading with the same value but a new fingerprint (e.g. a new link for `link_only`) updates the item's `proof` and `fingerprint` but raises no alert; `value_changed` only when the value differs. Decided during batch D (2026-11-28) by the lead, for review at the milestone check-in; not yet confirmed by the user. ADR 0033.
-- **Worker run details:** `runCheck` returns one summary per block that ran (`{ block_id, version, outcome, status?, read, blocked, alerts }`, `[]` if none); alert order in a run is `check_missed`, `source_blocked`, message alerts, `done`; non-message alerts have no `item` or `observation_ref`; on a stop, history is written before the block file (a failed history write leaves the block `live` for retry); a message whose AI call threw is not counted as read; invalid output keeps the check `ok` (only a throw makes it `partial`); if done is reached partway through a check, the remaining messages are still processed and done is evaluated after them. Decided during batch F (2026-11-28), for review at the milestone check-in; not yet confirmed by the user. ADR 0033, spec §8.
-- **CLI details:** arguments and reader choice are validated before the clock is written; one line per block, e.g. `H-001 v1: checked (partial), read M01, blocked T-103; alerts source_blocked`; `check at <iso>: no live blocks, nothing ran` when none ran; exit 1 on any error. Decided during batch F (2026-11-28), for review at the milestone check-in; not yet confirmed by the user. ADR 0033, spec §10.
+- **Same value, new proof (R36):** an accepted reading with the same value but a new fingerprint (e.g. a new link for `link_only`) updates the item's `proof` and `fingerprint` but raises no alert, and keeps `since` (it marks the last change of value, for R35 stuck; it moves only when the value changes); `value_changed` only when the value differs. Decided during batch D; confirmed by the user on 2026-11-28. ADR 0033.
+- **Worker run details:** `runCheck` returns one summary per block that ran (`{ block_id, version, outcome, status?, read, blocked, alerts }`, `[]` if none); alert order in a run is `check_missed`, `source_blocked`, message alerts, `done`; non-message alerts have no `item` or `observation_ref`; on a stop, history is written before the block file (a failed history write leaves the block `live` for retry); a message whose AI call threw is not counted as read; invalid output keeps the check `ok` (only a throw makes it `partial`); if done is reached partway through a check, the remaining messages are still processed and done is evaluated after them. Decided during batch F; confirmed by the user on 2026-11-28. ADR 0033, spec §8.
+- **CLI details:** arguments and reader choice are validated before the clock is written; one line per block, e.g. `H-001 v1: checked (partial), read M01, blocked T-103; alerts source_blocked`; `check at <iso>: no live blocks, nothing ran` when none ran; exit 1 on any error. Decided during batch F; confirmed by the user on 2026-11-28. ADR 0033, spec §10.
 
 Spec updates (documentation agent): §7 history (`since`, nullable observation fields, links), §8 R20, R21, R22–R29 reasons, R28 verdicts, R31–R33 order, R34, R36 (six events), R37 example; §9 interface returns `unknown` + `AiInput`; §10 `npm run check`; §16 mark `ai_value` and `since` resolved.
 
@@ -109,27 +109,27 @@ Each step: test-writer → test-runner (red, right reason) → code-writer → t
 ## 5. Acceptance criteria
 
 From spec §14:
-- [ ] R22–R33 tests pass, incl. adversarial fixtures. Proven by: `npm test`; `tests/checks.test.ts`, `checks.adversarial.test.ts`, `apply.test.ts`, `worker.test.ts` green
-- [ ] Mon–Wed matches the answer key. Proven by: `tests/worker.answer-key.test.ts` green for 8 slots
-- [ ] The CLI works. Proven by: test for `scripts/check.ts` argument handling plus a worker integration test in a temp state dir with H-001 approved: `--at 2026-11-16T13:00:00+08:00` records M02 → `in_review` and one `value_changed` alert
-- [ ] Code decides. Proven by: M07 and adversarial readings never change state; grep shows no verdict logic in `lib/ai/`
-- [ ] Open items resolved. Proven by: spec §16 marks `ai_value` and `since` resolved; R32/R36 agree
+- [x] R22–R33 tests pass, incl. adversarial fixtures. Proven by: `npm test`; `tests/checks.test.ts`, `checks.adversarial.test.ts`, `apply.test.ts`, `worker.test.ts` green. **Evidence:** checks 80 (all 5 runnable adversarial cases; invalid-output cases in `apply.test.ts`, the thrown-error case in `worker.test.ts`), apply + alerts 81, worker 32
+- [x] Mon–Wed matches the answer key. Proven by: `tests/worker.answer-key.test.ts` green for 8 slots. **Evidence:** 78 checks green: observations, items, alerts, check records, missed checks and block status per slot; one `source_blocked`; M03 duplicate with no alert; two `claim_without_proof` at Tue 13:00; M07 no state change
+- [x] The CLI works. Proven by: test for `scripts/check.ts` argument handling plus a worker integration test in a temp state dir with H-001 approved: `--at 2026-11-16T13:00:00+08:00` records M02 → `in_review` and one `value_changed` alert. **Evidence:** `tests/check-cli.test.ts` 14 green; smoke run after `npm run reset` prints "no live blocks, nothing ran" (exit 0) and rejects a `Z` time (exit 1)
+- [x] Code decides. Proven by: M07 and adversarial readings never change state; grep shows no verdict logic in `lib/ai/`. **Evidence:** R19/R27 tests green; grep for `verdict`/`checkReading` in `lib/ai/` empty
+- [x] Open items resolved. Proven by: spec §16 marks `ai_value` and `since` resolved; R32/R36 agree. **Evidence:** §16 both ticked; `expired` is the sixth alert type in R8, R32, R36, the schema and H-001
 
 Always:
-- [ ] `npm test`, `npm run typecheck`, `npm run lint` green
-- [ ] Every rule in scope has a test titled with its ID, committed with or before its code. Proven by: `git log`, test titles
-- [ ] Decisions recorded as ADRs with spec updates. Proven by: ADRs 0031–0033, spec diff
-- [ ] merge-reviewer: PASS
+- [x] `npm test`, `npm run typecheck`, `npm run lint` green
+- [x] Every rule in scope has a test titled with its ID, committed with or before its code. Proven by: `git log`, test titles. **Evidence:** batches B–F each commit tests with their code; G is tests only
+- [x] Decisions recorded as ADRs with spec updates. Proven by: ADRs 0031–0033, spec diff. **Evidence:** ADRs 0031–0033 plus 0008 and 0027 amended (d4167c7); the D–F doc updates are in f903f25, because all three passes edited the same files
+- [x] merge-reviewer: PASS (2026-11-28, no must-fix; nits raised at check-in)
 
 ## 6. Verification (at close, before merge-reviewer)
 
 | Check | Command or action | Result |
 |---|---|---|
-| Unit tests | `npm test` | … |
-| Types | `npm run typecheck` | … |
-| Lint | `npm run lint` | … |
-| Container (`lib/`, `scripts/` changed) | rebuild; `docker compose up` serves :3000; `docker compose run --rm app npm test` | … |
-| Each acceptance criterion | its "proven by" check from §5 | … |
+| Unit tests | `npm test` | Pass: 33 files, 1176 tests (after the `since` fix, 850af09) |
+| Types | `npm run typecheck` | Pass |
+| Lint | `npm run lint` | Pass |
+| Container (`lib/`, `scripts/` changed) | rebuild; `docker compose up` serves :3000; `docker compose run --rm app npm test` | Pass: image rebuilt; HTTP 200, reset line and "Ready" in logs; container 33 files, 1176 tests (rerun after the fix) |
+| Each acceptance criterion | its "proven by" check from §5 | All ticked with evidence |
 
 ## 7. Open items
 
