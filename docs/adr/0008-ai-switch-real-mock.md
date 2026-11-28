@@ -14,6 +14,7 @@ Tests must be deterministic and free. The demo needs a fallback if the API fails
 - `HAWK_AI=real` selects the LLM; **anything else, including unset, selects mock.** Docker passes `HAWK_AI=${HAWK_AI:-mock}`.
 - `HAWK_AI=real` without `ANTHROPIC_API_KEY` fails fast with a clear message; it never falls back to mock silently.
 - Unit tests always use mock readings.
+- **Amended in Milestone 5 (2026-11-28):** the interface is now `MessageReader.read(input: AiInput): Promise<unknown>`. The reader returns raw output and code validates it with `ReadingsSchema` ([ADR 0031](0031-ai-step-and-mock-reader.md)). The switch itself is unchanged.
 
 ## Alternatives considered
 
