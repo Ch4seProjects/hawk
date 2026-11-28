@@ -261,7 +261,7 @@ describe("lintBlock: R7 people", () => {
 });
 
 // ---------------------------------------------------------------------------
-// R8: alert_on uses only the five events; check_times valid
+// R8: alert_on uses only the six events (R36, ADR 0033); check_times valid
 // ---------------------------------------------------------------------------
 
 describe("lintBlock: R8 alert_on", () => {
@@ -281,6 +281,19 @@ describe("lintBlock: R8 alert_on", () => {
 
   it("R8: a single known event passes", () => {
     expect(lint(withField("alert_on", ["done"]))).toEqual([]);
+  });
+
+  it("R8: expired (the sixth event, ADR 0033) is a known event and passes", () => {
+    expect(lint(withField("alert_on", ["expired"]))).toEqual([]);
+  });
+
+  it("R8: all six events together pass", () => {
+    const six = ["value_changed", "claim_without_proof", "source_blocked", "check_missed", "done", "expired"];
+    expect(lint(withField("alert_on", six))).toEqual([]);
+  });
+
+  it('R8: a near miss ("expire") is still unknown and gives one R8 reason on `alert_on.1`', () => {
+    expect(pairs(lint(withField("alert_on", ["done", "expire"])))).toEqual([["R8", "alert_on.1"]]);
   });
 });
 

@@ -23,6 +23,8 @@ export const ItemStateSchema = z.strictObject({
   value: Id,
   since: SgtTimestamp.nullable(),
   proof: ProofRefSchema.optional(),
+  /** R29 proof fingerprint of `value`, set whenever a value is stored (ADR 0032). */
+  fingerprint: z.string().min(1).optional(),
 });
 export type ItemState = z.infer<typeof ItemStateSchema>;
 
@@ -36,21 +38,49 @@ export const VerdictSchema = z.enum([
 ]);
 export type Verdict = z.infer<typeof VerdictSchema>;
 
-/** One reading and its verdict; `block_version` is the version that produced it (R14). */
-export const ObservationSchema = z.strictObject({
-  message_id: Id,
-  thread_id: Id,
-  author_id: Id,
-  timestamp: SgtTimestamp,
-  block_version: z.number().int().positive(),
-  item: Id,
-  ai_value: z.string().min(1),
-  stored_value: Id.nullable(),
-  quote: z.string().min(1),
-  link: z.string().min(1),
-  verdict: VerdictSchema,
-  reason: z.string().min(1).optional(),
-});
+/** Reason recorded when the AI's output fails `ReadingsSchema` (R20, ADR 0031). */
+export const INVALID_AI_OUTPUT = "invalid_ai_output";
+
+/**
+ * One reading and its verdict; `block_version` is the version that produced it (R14).
+ * `item`, `ai_value` and `quote` are null only for an invalid AI output (R20,
+ * ADR 0031): then the verdict is `unclear` and nothing is stored. The keys are
+ * always required.
+ */
+export const ObservationSchema = z
+  .strictObject({
+    message_id: Id,
+    thread_id: Id,
+    author_id: Id,
+    timestamp: SgtTimestamp,
+    block_version: z.number().int().positive(),
+    item: Id.nullable(),
+    ai_value: z.string().min(1).nullable(),
+    stored_value: Id.nullable(),
+    quote: z.string().min(1).nullable(),
+    link: z.string().min(1),
+    verdict: VerdictSchema,
+    reason: z.string().min(1).optional(),
+  })
+  .superRefine((obs, ctx) => {
+    const readingKeys = ["item", "ai_value", "quote"] as const;
+    if (obs.reason === INVALID_AI_OUTPUT) {
+      if (obs.verdict !== "unclear") {
+        ctx.addIssue({ code: "custom", path: ["verdict"], message: "invalid_ai_output must be unclear." });
+      }
+      for (const key of [...readingKeys, "stored_value"] as const) {
+        if (obs[key] !== null) {
+          ctx.addIssue({ code: "custom", path: [key], message: `invalid_ai_output must have ${key} null.` });
+        }
+      }
+      return;
+    }
+    for (const key of readingKeys) {
+      if (obs[key] === null) {
+        ctx.addIssue({ code: "custom", path: [key], message: `${key} may be null only for invalid_ai_output.` });
+      }
+    }
+  });
 export type Observation = z.infer<typeof ObservationSchema>;
 
 /** One check that ran. */

@@ -176,6 +176,126 @@ describe("ItemStateSchema", () => {
     };
     expect(ItemStateSchema.safeParse(state).success).toBe(false);
   });
+
+  it("R29: accepts a stored value with its proof fingerprint (a URL)", () => {
+    const state = {
+      value: "access_ready",
+      since: "2026-11-20T09:10:00+08:00",
+      proof: proofRef(),
+      fingerprint: "https://builds.example.test/android/1.4.0",
+    };
+    const result = ItemStateSchema.safeParse(state);
+    expect(result.success).toBe(true);
+    expect(result.data?.fingerprint).toBe("https://builds.example.test/android/1.4.0");
+  });
+
+  it("R29: fingerprint is optional (not_recorded has none)", () => {
+    expect(ItemStateSchema.safeParse({ value: "not_recorded", since: null }).success).toBe(true);
+  });
+
+  it("R29: rejects an empty fingerprint", () => {
+    const state = { value: "in_review", since: "2026-11-16T10:02:00+08:00", fingerprint: "" };
+    expect(ItemStateSchema.safeParse(state).success).toBe(false);
+  });
+
+  it("R29: rejects a fingerprint that is not text", () => {
+    const state = { value: "in_review", since: "2026-11-16T10:02:00+08:00", fingerprint: 42 };
+    expect(ItemStateSchema.safeParse(state).success).toBe(false);
+  });
+});
+
+describe("ObservationSchema: R20 invalid AI output", () => {
+  /** The one observation R20 records when the AI's output fails ReadingsSchema. */
+  const invalidOutput = (overrides: Obj = {}): Obj => ({
+    message_id: "M02",
+    thread_id: "T-101",
+    author_id: "u_kim",
+    timestamp: "2026-11-16T10:02:00+08:00",
+    block_version: 1,
+    item: null,
+    ai_value: null,
+    stored_value: null,
+    quote: null,
+    link: "/threads/T-101#M02",
+    verdict: "unclear",
+    reason: "invalid_ai_output",
+    ...overrides,
+  });
+
+  it("R20: accepts null item, ai_value, stored_value and quote with verdict unclear and reason invalid_ai_output", () => {
+    expect(ObservationSchema.safeParse(invalidOutput()).success).toBe(true);
+  });
+
+  it("R20: a history may hold an invalid-output observation", () => {
+    const history = { ...emptyHistory(), observations: [invalidOutput()] };
+    expect(HistorySchema.safeParse(history).success).toBe(true);
+  });
+
+  it.each(["item", "ai_value", "quote"])(
+    "R20: rejects invalid_ai_output with %s not null (all three must be null)",
+    (key) => {
+      const value = key === "quote" ? "iOS build 1.4.0 submitted to App Store review." : "iphone";
+      expect(ObservationSchema.safeParse(invalidOutput({ [key]: value })).success).toBe(false);
+    },
+  );
+
+  it("R20: rejects invalid_ai_output with a stored_value (nothing is stored)", () => {
+    expect(ObservationSchema.safeParse(invalidOutput({ stored_value: "in_review" })).success).toBe(false);
+  });
+
+  it("R20: rejects invalid_ai_output with a verdict other than unclear", () => {
+    for (const verdict of ["accepted", "duplicate", "downgraded_to_claimed", "rejected"]) {
+      expect(ObservationSchema.safeParse(invalidOutput({ verdict })).success, verdict).toBe(false);
+    }
+  });
+
+  it("R20: rejects the nulls with verdict unclear and another reason (value_not_allowed)", () => {
+    expect(ObservationSchema.safeParse(invalidOutput({ reason: "value_not_allowed" })).success).toBe(false);
+  });
+
+  it("R20: rejects the nulls with verdict unclear and no reason", () => {
+    expect(ObservationSchema.safeParse(omit(invalidOutput(), "reason")).success).toBe(false);
+  });
+
+  it.each(["item", "ai_value", "quote"])(
+    "R20: rejects a normal accepted observation with %s null",
+    (key) => {
+      expect(ObservationSchema.safeParse({ ...observation(), [key]: null }).success).toBe(false);
+    },
+  );
+
+  it.each(["item", "ai_value", "quote"])(
+    "R20: rejects an unclear value_not_allowed observation with %s null",
+    (key) => {
+      const unclear = {
+        ...observation(),
+        item: "website",
+        stored_value: null,
+        verdict: "unclear",
+        reason: "value_not_allowed",
+        [key]: null,
+      };
+      expect(ObservationSchema.safeParse(unclear).success).toBe(false);
+    },
+  );
+
+  it("R20: still accepts an unclear value_not_allowed observation that keeps the AI's item and value", () => {
+    const unclear = {
+      ...observation(),
+      item: "website",
+      stored_value: null,
+      verdict: "unclear",
+      reason: "value_not_allowed",
+    };
+    expect(ObservationSchema.safeParse(unclear).success).toBe(true);
+  });
+
+  it.each(["item", "ai_value", "quote"])(
+    "R20: still requires the %s key on an invalid-output observation (null, not missing)",
+    (key) => {
+      expect(ObservationSchema.safeParse(omit(invalidOutput(), key)).success).toBe(false);
+    },
+  );
 });
 
 describe("VerdictSchema", () => {

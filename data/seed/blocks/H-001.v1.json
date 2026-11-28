@@ -100,7 +100,8 @@
     "claim_without_proof",
     "source_blocked",
     "check_missed",
-    "done"
+    "done",
+    "expired"
   ],
   "check_times": {
     "days": [

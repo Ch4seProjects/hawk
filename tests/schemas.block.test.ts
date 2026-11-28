@@ -62,7 +62,7 @@ const h001 = (): Obj => ({
       { item: "android", is: "confirmed" },
     ],
   },
-  alert_on: ["value_changed", "claim_without_proof", "source_blocked", "check_missed", "done"],
+  alert_on: ["value_changed", "claim_without_proof", "source_blocked", "check_missed", "done", "expired"],
   check_times: { days: [1, 2, 3, 4, 5], times: ["09:00", "13:00", "17:00"] },
   stuck_after_days: 2,
   stop_when: "done_or_expired",
@@ -215,12 +215,27 @@ describe("DoneWhenSchema", () => {
 });
 
 describe("AlertTypeSchema", () => {
-  it.each(["value_changed", "claim_without_proof", "source_blocked", "check_missed", "done"])(
-    "schema: accepts alert type %s",
+  it.each(["value_changed", "claim_without_proof", "source_blocked", "check_missed", "done", "expired"])(
+    "R36: accepts alert type %s",
     (type) => {
       expect(AlertTypeSchema.safeParse(type).success).toBe(true);
     },
   );
+
+  it("R36: has exactly the six events, in order, with expired last (ADR 0033)", () => {
+    expect(AlertTypeSchema.options).toEqual([
+      "value_changed",
+      "claim_without_proof",
+      "source_blocked",
+      "check_missed",
+      "done",
+      "expired",
+    ]);
+  });
+
+  it("R36: a block whose alert_on is only expired parses", () => {
+    expect(BlockSchema.safeParse(block({ alert_on: ["expired"] })).success).toBe(true);
+  });
 
   it.each(["daily_digest", "stuck", "Done", ""])("schema: rejects alert type %j", (type) => {
     expect(AlertTypeSchema.safeParse(type).success).toBe(false);

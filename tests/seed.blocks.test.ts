@@ -76,7 +76,7 @@ const EXPECTED_H001 = {
       { item: "android", is: "confirmed" },
     ],
   },
-  alert_on: ["value_changed", "claim_without_proof", "source_blocked", "check_missed", "done"],
+  alert_on: ["value_changed", "claim_without_proof", "source_blocked", "check_missed", "done", "expired"],
   check_times: { days: [1, 2, 3, 4, 5], times: ["09:00", "13:00", "17:00"] },
   stuck_after_days: 2,
   stop_when: "done_or_expired",
@@ -118,6 +118,17 @@ describe("seed blocks/H-001.v1.json", () => {
     }
   });
 
+  it("R36: H-001 alert_on lists all six events, with expired appended last (ADR 0033)", () => {
+    expect(loadH001().alert_on).toEqual([
+      "value_changed",
+      "claim_without_proof",
+      "source_blocked",
+      "check_missed",
+      "done",
+      "expired",
+    ]);
+  });
+
   it("seed: every H-001 source is a thread in threads.json", () => {
     const threadIds = loadThreads().map((t) => t.id);
     for (const source of loadH001().sources) {
@@ -154,6 +165,16 @@ describe("seed blocks/H-002.v1.json (vague block, ADR 0022)", () => {
     expect((readH002() as Record<string, unknown>).done_when).toEqual({
       all: [{ item: "website", is: "ready" }],
     });
+  });
+
+  it("R36: H-002 alert_on is unchanged: the original five events, no expired (ADR 0033)", () => {
+    expect((readH002() as Record<string, unknown>).alert_on).toEqual([
+      "value_changed",
+      "claim_without_proof",
+      "source_blocked",
+      "check_missed",
+      "done",
+    ]);
   });
 
   it("seed: H-002 has no expires_on key", () => {
