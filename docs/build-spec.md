@@ -629,18 +629,20 @@ One card per block id, built from the highest `live` version, else the highest `
 
 **Card contents (required):**
 
-- Block id, **title** (the block's `title` field, e.g. "Mobile apps test readiness"), **block version** and status
+- Block id, **title** (the block's `title` field, e.g. "Mobile apps test readiness"), **block version** and status. The title shows in title case, for display only ("Mobile Apps Test Readiness"; the stored title is unchanged), with the subtitle "ID · VERSION · STATUS" in caps under it, e.g. "H-001 · V1 · IN REVIEW". The Draft card does the same (block card redesign; confirmed by the user on 2026-11-29; [ADR 0035](adr/0035-dashboard-roles-and-routes.md))
 - **State of each item** (iPhone / Android), as a pill; `not_recorded` shown as "not recorded"
-- **What changed** most recently: old → new value. Taken from history: the latest observation that changed the item's stored value, with its quote, author, time and link. Only `accepted` and `downgraded_to_claimed` observations count, and only for items the card shows
-- **Proof**: exact quote, author name, time, **proof link** to the message, from the item's stored proof. No proof → no proof line (R34)
-- For `claimed`: "no proof" plus last proven value: the item's latest stored value that wasn't `claimed`, or "not recorded". At Tue 13:00: iPhone `in_review`, Android `link_only`
+- **What changed** most recently: old → new value. Taken from history: the latest observation that changed the item's stored value, with its time and link. Only `accepted` and `downgraded_to_claimed` observations count, and only for items the card shows. It is a native toggle, closed by default: closed, one line, "What's changed · iPhone: in review → claimed" with the date at the right, or "What's changed · No change recorded yet."; open, one row per item, the changed item first (block card redesign; confirmed by the user on 2026-11-29; [ADR 0035](adr/0035-dashboard-roles-and-routes.md))
+- **Each item's row** (inside the toggle): the label, "Link to thread" (a plain link to the message in the thread viewer, shown only when there is one), then three lines: a solid CHANGED badge and "from → to" for the changed item, else its state; the date it got its current value, or "No date yet"; and the proof status. The quote and author are not on the card; the message is one click away (block card redesign; confirmed by the user on 2026-11-29; [ADR 0035](adr/0035-dashboard-roles-and-routes.md))
+- **Proof**: "✓ proof on record" when the item has stored proof, linked through "Link to thread" to the message. No proof → "no proof yet" (R34) (block card redesign; confirmed by the user on 2026-11-29; [ADR 0035](adr/0035-dashboard-roles-and-routes.md))
+- For `claimed`: "no proof" plus last proven value: the item's latest stored value that wasn't `claimed`, or "not recorded". At Tue 13:00: iPhone `in_review`, Android `link_only`. Its "Link to thread" goes to the message that made the claim (`CardItem.claimLink`, the latest observation that stored `claimed`; at Tue 13:00 both items link to `/threads/T-101#M06`). It is not proof (R26): `proof` stays undefined (block card redesign; confirmed by the user on 2026-11-29; [ADR 0035](adr/0035-dashboard-roles-and-routes.md))
 - **Last checked** time (the latest check across versions); **red when late** (R33). Late is computed only for a live, approved card
 - "No change for N days" when stuck. Last change is the latest item `since` (items a newer version dropped included), else `approved_at`, as in `lib/verify.ts`
 - Badges, blocked first, then waiting: "Source T-103 blocked", "v2 waiting for approval". A blocked badge comes from the last check's `blocked_sources` and only while the card's version still lists that source, so it goes at Wed 13:00 once v2 is approved (R17). The waiting badge and the approve button name the highest `in_review` version
+- The last-checked chip, "No change for N days" and the badges sit at the top right, in line with the title; on small screens they wrap under the subtitle (block card redesign; confirmed by the user on 2026-11-29; [ADR 0035](adr/0035-dashboard-roles-and-routes.md))
 
 (Card details decided during batch B; confirmed by the user on 2026-11-29; [ADR 0035](adr/0035-dashboard-roles-and-routes.md).)
 
-Card text, decided during batch D (confirmed by the user on 2026-11-29): what changed comes first, then a line for each other item with stored proof, then "no proof · last proven: X" for each `claimed` item. With no change: "No change recorded yet." Quotes are in curly quotes; the proof link reads "Proof: M02". A stopped card's status reads e.g. "stopped (done)". A draft with no title reads "Untitled draft".
+Card text, decided during batch D (confirmed by the user on 2026-11-29): a stopped card's status reads e.g. "stopped (done)". A draft with no title reads "Untitled draft". The evidence layout and link text of batch D (a line per item with proof, curly-quoted quotes, "Proof: M02") are replaced by the "What's changed" toggle and "Link to thread" above (block card redesign; confirmed by the user on 2026-11-29; [ADR 0035](adr/0035-dashboard-roles-and-routes.md)).
 
 **Role-based actions on a card:**
 
@@ -700,11 +702,11 @@ Decided during batch C (confirmed by the user on 2026-11-29; [ADR 0035](adr/0035
 | Question | Answered by |
 |---|---|
 | 1. What needs me today? | Needs attention list (top of page) |
-| 2. What changed since yesterday, and what's the proof? | "What changed" + quote, author, time, link on each card |
+| 2. What changed since yesterday, and what's the proof? | The closed "What's changed" line on each card: item, old → new value and date. The proof is one click away: open the toggle ("✓ proof on record") or follow "Link to thread" to the quote and author. Known trade-off, chosen by the user, for the write-up (block card redesign; confirmed by the user on 2026-11-29; [ADR 0035](adr/0035-dashboard-roles-and-routes.md)) |
 | 3. Which promises are quietly stuck? | "No change for N days" label → Needs attention |
 | 4. Is Hawk itself still checking? | Last-checked time on every card, red when late |
 
-Self-test: each question must be answerable from the first screen in about 10 seconds, with no clicks.
+Self-test: each question must be answerable from the first screen in about 10 seconds, with no clicks. One accepted exception: for question 2, what changed and when is on the first screen, but the proof itself is one click away ("What's changed" toggle or "Link to thread") (block card redesign; confirmed by the user on 2026-11-29; [ADR 0035](adr/0035-dashboard-roles-and-routes.md)).
 
 ---
 

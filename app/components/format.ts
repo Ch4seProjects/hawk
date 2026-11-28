@@ -113,3 +113,32 @@ export function codeParts(text: string): CodePart[] {
     rest = rest.slice(close + 1);
   }
 }
+
+/** Short words kept lower case inside a title (they are still capitalised first and last). */
+const MINOR_WORDS = new Set(["a", "an", "and", "as", "at", "but", "by", "for", "in", "nor", "of", "on", "or", "per", "the", "to", "via", "vs"]);
+
+/**
+ * A card title in title case, for display only (the stored title is unchanged):
+ * "Mobile apps test readiness" → "Mobile Apps Test Readiness", "Apps follow-up" → "Apps Follow-Up".
+ * Short words stay lower case unless first or last; a word that already has a capital
+ * after its first letter (iOS, QA, T-101) is left as written.
+ */
+export function titleCase(title: string): string {
+  const words = title.split(/(\s+)/);
+  const last = words.length - 1;
+  return words
+    .map((word, index) => {
+      if (/^\s*$/.test(word)) return word;
+      if (/[A-Z]/.test(word.slice(1))) return word;
+      return word
+        .split("-")
+        .map((part, partIndex) => {
+          const lower = part.toLowerCase();
+          const edge = (index === 0 && partIndex === 0) || index === last;
+          if (!edge && partIndex === 0 && MINOR_WORDS.has(lower)) return lower;
+          return lower.charAt(0).toUpperCase() + lower.slice(1);
+        })
+        .join("-");
+    })
+    .join("");
+}

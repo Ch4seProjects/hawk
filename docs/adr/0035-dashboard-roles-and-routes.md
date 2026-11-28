@@ -188,6 +188,39 @@ The user confirmed every section above marked "confirmed by the user on 2026-11-
 - **Demo Part 1 step 3** ("v1 lint passes") is shown from Maya's review page; the roles stay as they are. The demo script (M9) says so.
 - **Walk-through items:** Latest alerts at phone width, the approve dialog at 375px and a "Back to history" link on the thread page are judged in the user's browser walk-through before the merge review.
 
+### Block card redesign (confirmed by the user on 2026-11-29)
+
+The user redesigned the dashboard Block card (`app/components/block-card.tsx`) in a manual UI review. The card now reads, top to bottom:
+
+1. **Header.** The title, bigger (the `--text-card-title` token, [ADR 0036](0036-design-direction.md)), in title case by `titleCase` (`app/components/format.ts`). Title case is for display only; the stored title is unchanged. "Mobile apps test readiness" shows as "Mobile Apps Test Readiness", "Apps follow-up" as "Apps Follow-Up".
+   - Small words (a, an, and, as, at, but, by, for, in, nor, of, on, or, per, the, to, via, vs) stay lower case unless first or last.
+   - A word with a capital after its first letter (iOS, QA, T-101) stays as written.
+   - Each part of a hyphenated word is capitalised ("Follow-Up").
+   - Under the title, the subtitle "ID · VERSION · STATUS" in all caps with slight letter spacing, e.g. "H-001 · V1 · IN REVIEW".
+   - The status chips (last checked or late, "No change for N days", the blocked and waiting badges) move from below the evidence to the **top right**, in line with the title and right-aligned. On small screens they wrap under the subtitle.
+   - The Draft card gets the same title case and caps subtitle.
+2. **Item pills** (unchanged).
+3. **"What's changed"**, a native `<details>` toggle, **closed by default**. It works without JavaScript and from the keyboard. The chevron rotates, with no animation under reduced motion.
+   - Closed, it shows one line: "What's changed · <item>: <from> → <to>" with the change's date at the far right (it wraps under on narrow screens), or "What's changed · No change recorded yet."
+   - Open, it shows one row per item, the changed item first. Each row has the item label on the left and "Link to thread" at the top right. "Link to thread" is a plain `<a>` to the message in the thread viewer, with screen-reader text "for <item> (<message id>)". It shows only when there is a message.
+   - Each row then has three lines, always:
+     1. Status. For the changed item, a solid **CHANGED** badge plus "from → to". Otherwise the state ("claimed", "in review", "not recorded").
+     2. Date. When the item got its current value (`CardItem.since`), or "No date yet".
+     3. Proof. "✓ proof on record" (green) when the item has stored proof; "no proof · last proven: X" for a claim (R26); "no proof yet" otherwise.
+   - **The quote and the author are no longer on the card.** The message is one click away through "Link to thread".
+4. **Actions** (unchanged), after a dashed divider.
+
+**View-model change** (`lib/dashboard.ts`): `CardItem.claimLink?: string`. Only a `claimed` item has it: the link of the latest observation that stored `claimed`, so the claimed row can link to the claim's message. At Tue 13:00 both items link to `/threads/T-101#M06`. It is not proof: `proof` stays undefined for claimed items.
+
+**What this replaces.** These earlier bullets stay as history:
+- Batch D "Card evidence": the separate line per item with stored proof, the curly-quoted quotes and the "Proof: M02" link text are gone. Each item now has one row inside "What's changed", and the link reads "Link to thread".
+- Batch B "Item proof" and decision 15: the view-model still carries the quote, author, time and link, but the card shows only "proof on record" and the link.
+- Batch D "No change recorded yet." stays, now after "What's changed · ".
+
+**Known trade-off (the user chose it).** With "What's changed" closed, the card shows what changed and when, but not the quote. Morning question 2 ("what changed, and what's the proof?") is answered for the change at a glance, but the proof is one click away: open the toggle, or follow "Link to thread". This goes in the write-up.
+
+**Process note.** These card changes were made during the user's live UI review, with tests deferred at the user's request. The tests for `claimLink` and `titleCase` were added after the code, before the commit. Tests: `tests/dashboard.test.ts` ("dashboard: a claimed item links to the message that made the claim …" and "… not claimed has no claim link") and the `titleCase` tests in `tests/format.test.ts`.
+
 ## Alternatives considered
 
 - **`request` as the card title:** it is the manager's exact words, stored once and never edited (R12), so the coordinator could not give the card a short label of their own.

@@ -45,6 +45,7 @@ Defined once in `app/globals.css` under `@theme`. Use the generated utilities (`
 | Late | `late` `#D92D20` → `text-late`, **on white only** (4.8; only 4.2 on the well) | 4.8 |
 | Blocked badge | `blocked` `#B42318` on `blocked-bg` `#FDE4E2` | 5.4 |
 | Waiting badge (magenta) | `waiting` `#9C1FA3` on `waiting-bg` `#FBE3FC` | 5.6 |
+| CHANGED badge (card) | `changed` `#1F5FD1` → `bg-changed`, white bold caps; one fixed colour, not green (a change can be bad news) | 5.8 |
 | Section dots | `list-attention` `#F5A524` · `list-watching` `#418CFF` · `list-stopped` `#9A9AA0` · `list-drafts` `#5432EE` (dots only, always beside the written name) | n/a |
 | Accents (reference) | `accent-blue` `#418CFF`, `accent-violet` `#5432EE`, `accent-teal` `#69D7D8`, `accent-magenta` `#EA5DEE`: **dots, bars and fills only, never text** (blue 3.3, teal 1.7, magenta 2.9 on white) | |
 | Focus ring | `focus` `#1F5FD1`, global `:focus-visible` | 5.5 on page, 5.0 on well |
@@ -55,7 +56,7 @@ Defined once in `app/globals.css` under `@theme`. Use the generated utilities (`
 |---|---|---|
 | `meta` | 12px / 16px | 400 (500 in chips) |
 | `body` | 14px / 20px | 400 |
-| `card-title` | 15px / 20px | 600 |
+| `card-title` | 18px / 24px (was 15px / 20px; block card redesign, 2026-11-29) | 600 |
 | `list-heading` | 13px / 18px | 600 |
 | `page-title` | 20px / 28px | 600 |
 

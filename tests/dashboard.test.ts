@@ -565,6 +565,20 @@ describe("buildDashboard card", () => {
       expect(item.lastProven).toBeUndefined();
     }
   });
+
+  // Card redesign (2026-11-29): a claimed item's row links to the claim's message. It is still not proof (R26).
+  it("dashboard: a claimed item links to the message that made the claim (both items → M06 at Tue 13:00)", () => {
+    const view = build({ blocks: [entry(liveBlock())], histories: { "H-001": claimedHistory([check(TUE_13)]) }, now: TUE_13 });
+    const card = cardOf(view);
+    expect(itemOf(card, "iphone")).toMatchObject({ noProof: true, claimLink: "/threads/T-101#M06" });
+    expect(itemOf(card, "android")).toMatchObject({ noProof: true, claimLink: "/threads/T-101#M06" });
+    expect(itemOf(card, "iphone").proof).toBeUndefined();
+  });
+
+  it("dashboard: an item that is not claimed has no claim link", () => {
+    const view = build({ blocks: [entry(liveBlock())], histories: { "H-001": quietHistory([check(TUE_09)]) }, now: TUE_09 });
+    for (const item of cardOf(view).items) expect(item.claimLink).toBeUndefined();
+  });
 });
 
 // --- R33 last checked --------------------------------------------------------

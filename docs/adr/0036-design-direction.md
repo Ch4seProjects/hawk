@@ -39,6 +39,13 @@ Milestone 8 builds the first real screens ([ADR 0035](0035-dashboard-roles-and-r
 - **Type tokens** are in rem: meta 0.75, body 0.875, list heading 0.8125, card title 0.9375, page title 1.25 (12, 14, 13, 15, 20px at a 16px root).
 - **Toast accent bar** (left border) by alert type: `value_changed` blue, `claim_without_proof` amber, `source_blocked` and `check_missed` red, `done` green, `expired` grey. The type is always written in the toast too.
 
+### Block card redesign (confirmed by the user on 2026-11-29)
+
+Part of the card redesign in [ADR 0035](0035-dashboard-roles-and-routes.md). These replace the card title size in the type tokens above.
+
+- **Card title:** `--text-card-title` goes from 0.9375rem (15px) to 1.125rem (18px), line height 1.5rem (24px). The token is shared, so the Draft card title, the approve dialog question and the "Saved as vN" heading grow too.
+- **New colour token `--color-changed`: `#1F5FD1`.** The solid CHANGED badge on a card: white bold caps on this blue, which passes 4.5:1. It is one fixed colour for every change, deliberately not green, because a change can be bad news (e.g. "→ claimed").
+
 ## Alternatives considered
 
 - **Untitled UI icons:** the user's first choice. Its licence forbids publishing the icons in repos or public code, and this repo is submitted, so the user chose Lucide.

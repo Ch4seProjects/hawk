@@ -62,6 +62,8 @@ export type CardItem = {
   noProof?: true;
   /** For `claimed` only: the latest stored value that wasn't `claimed`, displayed. */
   lastProven?: string;
+  /** For `claimed` only: the link to the message that made the claim. It is not proof (R26). */
+  claimLink?: string;
 };
 
 export type WhatChanged = {
@@ -168,6 +170,15 @@ function whatChanged(block: Block, history: History, people: Person[]): WhatChan
   return latest;
 }
 
+/** For a `claimed` item: the link of the latest observation that stored `claimed`, if any. */
+function claimLink(history: History, name: string): string | undefined {
+  let link: string | undefined;
+  for (const o of history.observations) {
+    if (storing(o) && o.item === name && o.stored_value === CLAIMED) link = o.link;
+  }
+  return link;
+}
+
 /** For a `claimed` item: its latest stored value that wasn't `claimed`, or not_recorded. */
 function lastProven(history: History, name: string): string {
   let value = NOT_RECORDED;
@@ -187,7 +198,15 @@ function cardItems(block: Block, history: History, people: Person[]): CardItem[]
       display: display(state.value),
       since: state.since === null ? null : sgt(state.since),
     };
-    if (state.value === CLAIMED) return { ...base, noProof: true, lastProven: display(lastProven(history, name)) };
+    if (state.value === CLAIMED) {
+      const link = claimLink(history, name);
+      return {
+        ...base,
+        noProof: true,
+        lastProven: display(lastProven(history, name)),
+        ...(link === undefined ? {} : { claimLink: link }),
+      };
+    }
     if (state.proof === undefined) return base;
     const { quote, author_id, timestamp, link } = state.proof;
     return { ...base, proof: { quote, author: nameOf(people, author_id), at: sgt(timestamp), link } };
