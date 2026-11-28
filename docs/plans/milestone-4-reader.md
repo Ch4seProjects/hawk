@@ -1,6 +1,6 @@
 # Milestone 4: Reader and blocked sources, plan
 
-Status: **in progress** (approved 2026-11-28; batches A–E committed; awaiting merge-reviewer)
+Status: **done 2026-11-28** (approved 2026-11-28; merge-reviewer PASS; merged to `main` with `--no-ff`)
 Date: 2026-11-28
 Branch: `feat/m4-reader`
 Source of truth: [`docs/build-spec.md`](../build-spec.md) §14 Milestone 4
