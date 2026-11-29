@@ -1,6 +1,6 @@
 # Milestone 9: README, write-up and rehearsal, plan
 
-Status: **approved 2026-11-29** (the user confirmed the brief's nine leans: "go with the leans, proceed with M9")
+Status: **done 2026-11-29** (approved 2026-11-29: the user confirmed the brief's nine leans, "go with the leans, proceed with M9"; dry run with the real AI passed all seven moments; merge-reviewer PASS after one round of factual fixes; merged to `main` with `--no-ff` and tagged `v1.0.0`; the user's timed rehearsal stays open until Wed 2026-12-02)
 Date: 2026-11-29
 Branch: `docs/m9-readme-demo`
 Source of truth: [`docs/build-spec.md`](../build-spec.md) §14 Milestone 9, §12 "README must explain", §13 demo script, §15 deliverables
@@ -74,7 +74,7 @@ Also:
 
 Always:
 - [x] `npm test`, `npm run typecheck`, `npm run lint`, `npm run verify` green
-- [ ] merge-reviewer: PASS
+- [x] merge-reviewer: PASS (2026-11-29, second run; the first found four factual errors, fixed in fb5a6fb)
 
 ## 6. Verification (at close, before merge-reviewer)
 
@@ -94,4 +94,4 @@ Always:
 ## 7. Open items
 
 - The user's timed rehearsal (the demo fits 15 min), before Wed 2026-12-02.
-- merge-reviewer, merge, push, tag `v1.0.0`.
+- merge-reviewer PASS; merge, push and tag `v1.0.0` with the user's approval.

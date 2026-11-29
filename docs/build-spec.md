@@ -348,7 +348,7 @@ lib/schemas/              zod schemas: common, chat, block, history, clock, answ
 app/                      dashboard page, history page, edit and review pages, thread viewer, actions.ts (Server Actions), action-types.ts, dashboard-data.ts, page-data.ts, api/dev/*
 app/components/           approve-dialog, block-card, block-form (edit form state and draft conversions), block-sheet (review sheet), block-words (plain-words helpers), dev-actions, draft-card, edit-form, field-diff, format, icons, latest-alerts (Notifications panel), lint-result, page-shell, reject-dialog, section, thread-link, timeline, ui, viewer-switcher
 scripts/                  reset, check, verify (CLI entry points, run with tsx)
-tests/                    <module>.test.ts; every test title starts with its rule ID, e.g. it("R22: …")
+tests/                    <module>.test.ts; every test title starts with its rule ID or an area tag, e.g. it("R22: …"), it("dashboard: …")
 docs/                     build-spec.md, answer-key.json, demo-script.md, write-up.md
 docs/adr/                 template.md, 0001-…md (architecture decision records)
 docs/plans/               milestone-N-<slug>.md (one plan per milestone)

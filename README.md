@@ -141,7 +141,7 @@ npm run check -- --at 2026-11-16T09:00:00+08:00    # one check at a simulated ti
 docker compose run --rm app npm test               # the tests in the container
 ```
 
-`fixtures/adversarial.json` holds mock AI readings that try to cheat (a quote not in the message, a value not allowed, `confirmed` from Kim, `access_ready` without a login, invalid output, a thrown error); the tests prove code rejects each one.
+`fixtures/adversarial.json` holds mock AI readings that try to cheat (a quote not in the message, a value not allowed, `confirmed` from Kim, `access_ready` without a login, invalid output, a thrown error); the tests prove code refuses, downgrades or retries each one.
 
 ## Limits
 

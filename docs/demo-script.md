@@ -56,7 +56,7 @@ The dashboard covers build item 7 throughout: the four morning questions on the 
 
 ## Part 3: Proof and explanation [3 min]
 
-1. Terminal 2: `npm test`: *"1713 tests, each titled with its rule ID or an area tag. The adversarial fixtures are AI readings that try to cheat (a made-up quote, a value that isn't allowed, Kim confirming, access without a login, broken output) and code rejects each one."*
+1. Terminal 2: `npm test`: *"1713 tests, each titled with its rule ID or an area tag. The adversarial fixtures are AI readings that try to cheat (a made-up quote, a value that isn't allowed, Kim confirming, access without a login, broken output) and code refuses, downgrades or retries each one."*
 2. `npm run verify`: *"The whole week replayed against the answer key: 17 of 17 with stored readings."* If asked about the real AI: 16 of 17. The one difference is M11 "Both tested", which the AI also reads as Android confirmed; code records it as a duplicate, so item states, alerts and the done stop all match; History shows one extra entry (ADR 0039).
 3. One sentence each: *"The AI reads one message and reports what it says. Code decides what that proves, what changed, who hears about it and when it's done."*
 4. What's next and the question for the manager: see [write-up](write-up.md).
