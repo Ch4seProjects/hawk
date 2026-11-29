@@ -26,7 +26,7 @@ The outline is spec §13; this is the click-by-click version. Seven moments, in 
 
 1. **Seed data** (30 s): mention three threads (#mobile-releases, #mobile-qa, and #leads-private, which Hawk may not read), four people, eleven messages over a week. Optionally open `data/seed/messages.json`.
 2. **Moment 1: lint rejects a vague block.** Switch **Viewing as → Leo Cruz**. In **Drafts**, H-002 "Apps follow-up" lists all seven problems at once, under the sheet sections: no expiry, five sources and a search term, "keep an eye on" in the goal, one value only, a done rule naming an item that doesn't exist. *"Lint returns every reason, in plain words, before anything runs."*
-3. **H-001 passes lint.** Switch to **Maya Tan**. In Needs attention, H-001 "Mobile Apps Test Readiness" v1 is waiting. Click **Review**: the block in plain words (the request, done when, what Hawk tracks, where it looks, schedule, alerts), the JSON under Technical details, and Checks: lint passed.
+3. **H-001 passes lint.** Switch to **Maya Tan**. In Needs attention, H-001 "Mobile Apps Test Readiness" v1 is waiting. Click **Review**: the block in plain words (the request, done when, what Hawk tracks, where it looks, schedule, alerts), the JSON under Technical details, and Checks: "Lint: no problems".
 4. **Approve:** **Approve → Confirm**. *"Only a manager approves; nothing runs before this."* The card moves to Watching.
 
 ## Part 2: The week, as Maya [8 min]
@@ -56,8 +56,8 @@ The dashboard covers build item 7 throughout: the four morning questions on the 
 
 ## Part 3: Proof and explanation [3 min]
 
-1. Terminal 2: `npm test`: *"1713 tests, each titled with its rule. The adversarial fixtures are AI readings that try to cheat (a made-up quote, a value that isn't allowed, Kim confirming, access without a login, broken output) and code rejects each one."*
-2. `npm run verify`: *"The whole week replayed against the answer key: 17 of 17 with stored readings."* If asked about the real AI: 16 of 17. The one difference is M11 "Both tested", which the AI also reads as Android confirmed; code records it as a duplicate, so nothing Maya sees changes (ADR 0039).
+1. Terminal 2: `npm test`: *"1713 tests, each titled with its rule ID or an area tag. The adversarial fixtures are AI readings that try to cheat (a made-up quote, a value that isn't allowed, Kim confirming, access without a login, broken output) and code rejects each one."*
+2. `npm run verify`: *"The whole week replayed against the answer key: 17 of 17 with stored readings."* If asked about the real AI: 16 of 17. The one difference is M11 "Both tested", which the AI also reads as Android confirmed; code records it as a duplicate, so item states, alerts and the done stop all match; History shows one extra entry (ADR 0039).
 3. One sentence each: *"The AI reads one message and reports what it says. Code decides what that proves, what changed, who hears about it and when it's done."*
 4. What's next and the question for the manager: see [write-up](write-up.md).
 
@@ -70,4 +70,4 @@ Then Q&A.
 | A step is slow (real AI) | Wait; each message is one short call. Mention the 20 s timeout and two retries |
 | History shows a check as partial with no blocked source | An AI call failed after retries; run the next check, it retries that thread (R21) |
 | The AI reads a message differently from the plan | Point to History: the AI's reading and code's verdict side by side; code's checks still hold |
-| Anything stuck | Switch to mock (fallback above), or **Reset** and use **Run until…** to jump back |
+| Anything stuck | Switch to mock (fallback above), or **Reset** and use **Run until** to jump back |
