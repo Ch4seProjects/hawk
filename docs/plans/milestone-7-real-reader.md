@@ -1,6 +1,6 @@
 # Milestone 7: Real AI reader, plan
 
-Status: **approved 2026-11-29** (the user confirmed the brief's eight leans: "go with the leans, proceed with M7")
+Status: **in progress**: approved 2026-11-29 (the user confirmed the brief's eight leans: "go with the leans, proceed with M7"); B–D committed in `56f547a`; E (live run) pending
 Date: 2026-11-29
 Branch: `feat/m7-real-reader`
 Source of truth: [`docs/build-spec.md`](../build-spec.md) §14 Milestone 7
@@ -8,7 +8,7 @@ Deadline context: submit by end of Sun 2026-11-29; demo Wed 2026-12-02. Timebox 
 
 ## Goal
 
-- **Outcome:** `HAWK_AI=real` selects `LlmReader`, which reads each message with Claude Sonnet 5.5 through `@anthropic-ai/sdk`. `HAWK_AI=real npm run verify` matches the answer key, or each difference is explained in ADR 0039. The mock path stays the default and unchanged.
+- **Outcome:** `HAWK_AI=real` selects `LlmReader`, which reads each message with Claude Sonnet 5.5 through `@anthropic-ai/sdk`. The live answer-key run (`HAWK_AI=real npx tsx --env-file=.env scripts/verify.ts`; `npm run verify` alone does not load `.env`) matches the answer key, or each difference is explained in ADR 0039. The mock path stays the default and unchanged.
 - **Serves:** spec §14 row 7. The demo can show that the AI really reads, and that code still decides on the traps (M05 lookalike, M06 claim, M07 injection). Brief: "an AI step".
 - **Out of scope:** the demo choice of real vs mock (M9); evals beyond the answer key (write-up "what I'd build next"); a refusal fallback to another model (decision 3); any UI for token usage.
 
@@ -49,6 +49,7 @@ Also decided in planning:
 Spec updates (documentation agent): §6 (SDK added, version), §9 Real reader (effort low, refusal → invalid output, no fallback, usage line, prompt file), §10 CLI (usage line, live run command), §14 row 7 result, §16 nothing new.
 
 Spec gaps found: §9 says "Until M7, `HAWK_AI=real` throws"; replaced. The CLI scripts don't load `.env` (decision above).
+- **`create`, not `parse`** (found while building the reader): ADR 0006 and §9 named `messages.parse()`, but `parse` throws on non-JSON or a schema mismatch, and a throw is the R21 path (thread retried next check, check `partial`). R20 needs bad output recorded `unclear` with the message seen. So the reader calls `messages.create` with the same JSON schema (`zodOutputFormat(ReadingsSchema).schema`) and returns the parsed text unvalidated, or an invalid marker. Recorded in [ADR 0039](../adr/0039-real-reader-settings.md); ADR 0006 is marked as refined.
 
 ## 3. Files
 
@@ -76,6 +77,8 @@ Dependencies: `@anthropic-ai/sdk` 1.14.0 (official Anthropic SDK; the real reade
 | E | — | live run; prompt v2 if needed; ADR 0039 result; spec | `docs: record the real reader run` |
 
 Each step: test-writer → test-runner (red) → code-writer → test-runner (green) → documentation (if needed). Commit once per batch; check in once at the end.
+
+**As landed:** batches B, C and D went in as one commit, `56f547a` `feat(ai): real reader with claude sonnet 5.5`, because the `selectReader` and usage tests share `tests/ai.real.test.ts` with the reader tests. ADR 0039 and the spec edits are not in that commit. E (the live run) is still to do.
 
 **Trim line:** if time runs short, drop D and the prompt tuning; keep A, B, C and the live run, and record differences as they are.
 
