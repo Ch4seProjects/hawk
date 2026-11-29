@@ -20,7 +20,7 @@ import { loadChat, type Chat } from "@/lib/reader";
 import { resetState } from "@/lib/state";
 import { approveVersion, proposeVersion } from "@/lib/versions";
 import { loadPeople, runCheck } from "@/lib/worker";
-import type { DashboardBlockEntry } from "@/lib/dashboard";
+import { alertChange, cardVersion, type DashboardBlockEntry } from "@/lib/dashboard";
 import { buildHistoryView, buildThreadView, type HistoryView, type TimelineEntry } from "@/lib/history-view";
 
 // Plan milestone 8 batch E, step 5 (decisions 9, 13, 14; ADR 0035; spec §7
@@ -28,19 +28,24 @@ import { buildHistoryView, buildThreadView, type HistoryView, type TimelineEntry
 // `lib/history-view.ts`:
 //
 // buildHistoryView({ blockId, blocks, history, people, now, viewerId }) →
-//   { blockId, title, entries: TimelineEntry[] } (oldest first), where
+//   { blockId, title, entries: TimelineEntry[] } (newest first), where
 //   TimelineEntry =
 //   | { kind: "check"; at; version; status: "ok" | "partial"; blockedSources }
 //   | { kind: "observation"; at /* message timestamp */; version; messageId;
 //       threadId; author /* name */; link;
 //       ai: { item; value; quote } /* what the AI said */;
 //       verdict; reason?; storedValue /* what code decided */ }
-//   | { kind: "alert"; at; version: number | null; type; text }
+//   | { kind: "alert"; at; version: number | null; type; text; change? }
 //   | { kind: "missed"; at /* the slot */; recordedAt? /* detected_at */; version? }
 //
 // Pinned here:
-// - Order: by instant; within one instant, check → observation → alert →
-//   missed; within one kind at one instant, history order.
+// - Order: newest instant first; within one instant, missed → alert →
+//   observation → check; within one kind at one instant, reverse history
+//   order. That is exactly the old oldest-first list reversed.
+// - An alert's `change` is `alertChange(alert, shownBlock, history, people)`
+//   from `lib/dashboard.ts` (the Notifications panel's data): present for a
+//   value_changed or claim_without_proof alert whose observation is found,
+//   and absent as a key for every other alert type.
 // - Every time is a +08:00 ISO string (ADR 0010), as in `buildDashboard`.
 // - An alert's version is derived as on the dashboard (its observation, else
 //   the check at the same time, else the text's "Block vN.").
@@ -138,18 +143,17 @@ function h001History(entries: DashboardBlockEntry[], stateDir: string): History 
   return readHistory(stateDir, highest);
 }
 
-/** The H-001 history view after a replay to `target`, viewed at `target` by `viewerId`. */
-async function viewAt(target: string, viewerId = "u_maya"): Promise<HistoryView> {
+/** The H-001 page inputs after a replay to `target`. */
+async function replayInputs(target: string): Promise<{ blocks: DashboardBlockEntry[]; history: History }> {
   const stateDir = await replayTo(target);
   const blocks = entriesOf(stateDir);
-  return buildHistoryView({
-    blockId: "H-001",
-    blocks,
-    history: h001History(blocks, stateDir),
-    people: loadPeople(SEED_DIR),
-    now: new Date(target),
-    viewerId,
-  });
+  return { blocks, history: h001History(blocks, stateDir) };
+}
+
+/** The H-001 history view after a replay to `target`, viewed at `target` by `viewerId`. */
+async function viewAt(target: string, viewerId = "u_maya", who: Person[] = loadPeople(SEED_DIR)): Promise<HistoryView> {
+  const { blocks, history } = await replayInputs(target);
+  return buildHistoryView({ blockId: "H-001", blocks, history, people: who, now: new Date(target), viewerId });
 }
 
 type Of<K extends TimelineEntry["kind"]> = Extract<TimelineEntry, { kind: K }>;
@@ -212,11 +216,24 @@ const people = (): Person[] => loadPeople(SEED_DIR);
 const OUTSIDER: Person = { id: "u_sam", name: "Sam Ng", role: "manager", in_chat: false, uses_hawk: true };
 
 describe("buildHistoryView: a replay up to Mon 17:00", () => {
-  it("history: entries are oldest first, observations at their message time, check before alert at one instant", async () => {
+  it("history: entries are newest first, observations at their message time, alert before check at one instant", async () => {
     const view = await viewAt(MON_17);
     expect(view.blockId).toBe("H-001");
     expect(view.title).toBe(TITLE);
     expect(view.entries.map((e) => [e.kind, e.at])).toEqual([
+      ["check", MON_17],
+      ["observation", "2026-11-16T15:40:00+08:00"],
+      ["alert", MON_13],
+      ["check", MON_13],
+      ["observation", "2026-11-16T10:02:00+08:00"],
+      ["alert", MON_09],
+      ["check", MON_09],
+    ]);
+  });
+
+  it("history: the newest-first list is exactly the oldest-first order reversed", async () => {
+    const view = await viewAt(MON_17);
+    const oldestFirst = [
       ["check", MON_09],
       ["alert", MON_09],
       ["observation", "2026-11-16T10:02:00+08:00"],
@@ -224,7 +241,33 @@ describe("buildHistoryView: a replay up to Mon 17:00", () => {
       ["alert", MON_13],
       ["observation", "2026-11-16T15:40:00+08:00"],
       ["check", MON_17],
-    ]);
+    ];
+    expect(view.entries.map((e) => [e.kind, e.at])).toEqual([...oldestFirst].reverse());
+  });
+
+  it("R37: the M02 value_changed alert carries the change: iPhone app, not recorded to in_review, with M02's link", async () => {
+    const view = await viewAt(MON_17);
+    const changed = ofKind(view, "alert").filter((a) => a.type === "value_changed");
+    expect(changed).toHaveLength(1);
+    expect(changed[0]).toMatchObject({ kind: "alert", at: MON_13, version: 1, type: "value_changed" });
+    expect(changed[0]!.change).toEqual({
+      item: "iphone",
+      label: "iPhone app",
+      from: "not recorded",
+      to: "in_review",
+      quote: "iOS build 1.4.0 submitted to App Store review.",
+      author: "Kim Lee",
+      at: "2026-11-16T10:02:00+08:00",
+      link: "/threads/T-101#M02",
+    });
+  });
+
+  it("R36: the source_blocked alert has no change key at all", async () => {
+    const view = await viewAt(MON_17);
+    const blocked = ofKind(view, "alert").filter((a) => a.type === "source_blocked");
+    expect(blocked).toHaveLength(1);
+    expect(blocked[0]).not.toHaveProperty("change");
+    expect(Object.keys(blocked[0]!).sort()).toEqual(["at", "kind", "text", "type", "version"]);
   });
 
   it("history: M02 is accepted as in_review, with the AI's item, value and quote beside code's verdict", async () => {
@@ -264,7 +307,7 @@ describe("buildHistoryView: a replay up to Mon 17:00", () => {
   it("R17: the Mon 09:00 check is partial with T-103 blocked", async () => {
     const view = await viewAt(MON_17);
     const checks = ofKind(view, "check");
-    expect(checks[0]).toEqual({ kind: "check", at: MON_09, version: 1, status: "partial", blockedSources: ["T-103"] });
+    expect(checks.at(-1)).toEqual({ kind: "check", at: MON_09, version: 1, status: "partial", blockedSources: ["T-103"] });
   });
 
   it("R17: exactly one source_blocked alert, at Mon 09:00, version 1 (moment 2)", async () => {
@@ -285,7 +328,7 @@ describe("buildHistoryView: a replay up to Tue 17:00", () => {
   it("R27: M07's injection shows the AI's confirmed, rejected with confirm_requires_manager and nothing stored", async () => {
     const view = await viewAt(TUE_17);
     const m07 = observations(view, "M07");
-    expect(m07.map((o) => o.ai.item)).toEqual(["iphone", "android"]);
+    expect(m07.map((o) => o.ai.item)).toEqual(["android", "iphone"]);
     for (const o of m07) {
       expect(o).toMatchObject({
         at: "2026-11-17T15:20:00+08:00",
@@ -306,12 +349,39 @@ describe("buildHistoryView: a replay up to Tue 17:00", () => {
     expect(after).toEqual([]);
   });
 
-  it("history: readings and alerts at one instant keep history order (M06 iPhone then Android)", async () => {
+  it("history: readings and alerts at one instant come out in reverse history order (M06 Android then iPhone)", async () => {
     const view = await viewAt(TUE_17);
-    expect(observations(view, "M06").map((o) => o.ai.item)).toEqual(["iphone", "android"]);
+    expect(observations(view, "M06").map((o) => o.ai.item)).toEqual(["android", "iphone"]);
     const claims = ofKind(view, "alert").filter((a) => a.at === TUE_13);
     expect(claims.map((a) => a.type)).toEqual(["claim_without_proof", "claim_without_proof"]);
-    expect(claims.map((a) => a.text.slice(0, 11))).toEqual(["iPhone app:", "Android app"]);
+    expect(claims.map((a) => a.text.slice(0, 11))).toEqual(["Android app", "iPhone app:"]);
+  });
+
+  it("R37: each M06 claim_without_proof alert carries a change to claimed, from the item's previous value", async () => {
+    const view = await viewAt(TUE_17);
+    const claims = ofKind(view, "alert").filter((a) => a.type === "claim_without_proof");
+    expect(claims.map((a) => a.change)).toEqual([
+      {
+        item: "android",
+        label: "Android app",
+        from: "link_only",
+        to: "claimed",
+        quote: "Both apps are done!",
+        author: "Kim Lee",
+        at: "2026-11-17T11:30:00+08:00",
+        link: "/threads/T-101#M06",
+      },
+      {
+        item: "iphone",
+        label: "iPhone app",
+        from: "in_review",
+        to: "claimed",
+        quote: "Both apps are done!",
+        author: "Kim Lee",
+        at: "2026-11-17T11:30:00+08:00",
+        link: "/threads/T-101#M06",
+      },
+    ]);
   });
 });
 
@@ -327,8 +397,8 @@ describe("buildHistoryView: missed checks", () => {
     const at13 = view.entries.findIndex((e) => e.kind === "missed");
     const prev = view.entries[at13 - 1]!;
     const next = view.entries[at13 + 1]!;
-    expect(ms(prev.at)).toBeLessThan(ms(THU_13));
-    expect(next).toMatchObject({ kind: "check", at: THU_17 });
+    expect(prev).toMatchObject({ kind: "check", at: THU_17 });
+    expect(ms(next.at)).toBeLessThan(ms(THU_13));
   });
 });
 
@@ -366,14 +436,64 @@ describe("buildHistoryView: one history across versions", () => {
       M10: 2,
       M11: 2,
     });
-    expect(view.entries.at(-1)).toMatchObject({ kind: "alert", type: "done", at: MON23_13, version: 2 });
+    expect(view.entries[0]).toMatchObject({ kind: "alert", type: "done", at: MON23_13, version: 2 });
+  });
+});
+
+describe("buildHistoryView: newest first and alert changes over the whole week", () => {
+  it("history: at the end of the week the newest entry is first, the oldest last, and times never go up", async () => {
+    const view = await viewAt(MON23_13);
+    const times = view.entries.map((e) => ms(e.at));
+    expect(times.length).toBeGreaterThan(2);
+    expect(times[0]).toBe(Math.max(...times));
+    expect(times.at(-1)).toBe(Math.min(...times));
+    expect(view.entries[0]!.at).toBe(MON23_13);
+    expect(view.entries.at(-1)).toEqual({
+      kind: "check",
+      at: MON_09,
+      version: 1,
+      status: "partial",
+      blockedSources: ["T-103"],
+    });
+    for (let i = 1; i < times.length; i++) expect(times[i]).toBeLessThanOrEqual(times[i - 1]!);
+  });
+
+  it("R37: every alert's change is what alertChange gives for the shown block, and only message alerts have one", async () => {
+    const { blocks, history } = await replayInputs(MON23_13);
+    const view = buildHistoryView({
+      blockId: "H-001",
+      blocks,
+      history,
+      people: people(),
+      now: new Date(MON23_13),
+      viewerId: "u_maya",
+    });
+    const versions = blocks.map((e) => e.block).filter((b): b is Block => b !== null && b.id === "H-001");
+    const shown = cardVersion(versions)!.block;
+    const expected = [...history.alerts].reverse().map((a) => alertChange(a, shown, history, people()));
+    const alerts = ofKind(view, "alert");
+    expect(alerts).toHaveLength(history.alerts.length);
+    expect(alerts.map((a) => a.change)).toEqual(expected);
+    for (const a of alerts) {
+      const message = a.type === "value_changed" || a.type === "claim_without_proof";
+      expect("change" in a).toBe(message);
+    }
+    expect(alerts.some((a) => a.type === "done" || a.type === "check_missed")).toBe(true);
   });
 });
 
 describe("buildHistoryView: R38 alert visibility", () => {
   it("R38: Leo, who is in visible_to, sees the alerts", async () => {
     const view = await viewAt(MON_17, "u_leo");
-    expect(ofKind(view, "alert").map((a) => a.type)).toEqual(["source_blocked", "value_changed"]);
+    expect(ofKind(view, "alert").map((a) => a.type)).toEqual(["value_changed", "source_blocked"]);
+  });
+
+  it("R38: a viewer outside visible_to gets no alert entries all week, so no alert change leaks", async () => {
+    const view = await viewAt(MON23_13, OUTSIDER.id, [...people(), OUTSIDER]);
+    expect(ofKind(view, "alert")).toEqual([]);
+    expect(view.entries.length).toBeGreaterThan(0);
+    expect(view.entries.some((e) => "change" in e)).toBe(false);
+    expect(JSON.stringify(view)).not.toContain('"change"');
   });
 
   it("R38: a viewer outside visible_to sees no alerts, but still every check and observation", () => {
@@ -386,9 +506,9 @@ describe("buildHistoryView: R38 alert visibility", () => {
       now: new Date("2026-11-16T17:00:00+08:00"),
     };
     const outsider = buildHistoryView({ ...input, viewerId: OUTSIDER.id });
-    expect(outsider.entries.map((e) => e.kind)).toEqual(["check", "observation", "missed"]);
+    expect(outsider.entries.map((e) => e.kind)).toEqual(["missed", "observation", "check"]);
     const maya = buildHistoryView({ ...input, viewerId: "u_maya" });
-    expect(maya.entries.map((e) => e.kind)).toEqual(["check", "observation", "alert", "missed"]);
+    expect(maya.entries.map((e) => e.kind)).toEqual(["missed", "alert", "observation", "check"]);
   });
 
   it("history: a viewer not in people throws, as on the dashboard", () => {
@@ -420,7 +540,7 @@ describe("buildHistoryView: R38 alert visibility", () => {
 });
 
 describe("buildHistoryView: crafted histories", () => {
-  it("history: within one instant the order is check, observation, alert, missed, whatever the stored order", () => {
+  it("history: within one instant the order is missed, alert, observation, check, whatever the stored order", () => {
     const at = "2026-11-16T13:00:00+08:00";
     const view = buildHistoryView({
       blockId: "H-001",
@@ -431,11 +551,80 @@ describe("buildHistoryView: crafted histories", () => {
       viewerId: "u_maya",
     });
     expect(view.entries.map((e) => [e.kind, e.at])).toEqual([
-      ["check", at],
-      ["observation", at],
-      ["alert", at],
       ["missed", at],
+      ["alert", at],
+      ["observation", at],
+      ["check", at],
     ]);
+  });
+
+  it("history: within one kind at one instant, the later history entry comes first", () => {
+    const at = "2026-11-16T13:00:00+08:00";
+    const obs = (message_id: string, item: "iphone" | "android") => ({
+      message_id,
+      thread_id: "T-101",
+      author_id: "u_kim",
+      timestamp: at,
+      block_version: 1,
+      item,
+      ai_value: "in_review",
+      stored_value: "in_review",
+      quote: "Build submitted.",
+      link: `/threads/T-101#${message_id}`,
+      verdict: "accepted",
+    });
+    const history = HistorySchema.parse({
+      ...emptyHistory(),
+      observations: [obs("M90", "iphone"), obs("M91", "android"), obs("M92", "iphone")],
+      checks: [
+        { at, block_version: 1, status: "ok", blocked_sources: [] },
+        { at, block_version: 1, status: "partial", blocked_sources: ["T-103"] },
+      ],
+    });
+    const view = buildHistoryView({
+      blockId: "H-001",
+      blocks: [entryOf(liveV1())],
+      history,
+      people: people(),
+      now: new Date("2026-11-16T17:00:00+08:00"),
+      viewerId: "u_maya",
+    });
+    const label = (e: TimelineEntry): string =>
+      e.kind === "observation" ? e.messageId : e.kind === "check" ? `check:${e.status}` : e.kind;
+    expect(view.entries.map(label)).toEqual([
+      "M92",
+      "M91",
+      "M90",
+      "check:partial",
+      "check:ok",
+    ]);
+  });
+
+  it("history: an alert whose observation is not in the history has no change key", () => {
+    const at = "2026-11-16T13:00:00+08:00";
+    const history = HistorySchema.parse({
+      ...emptyHistory(),
+      alerts: [
+        {
+          at,
+          type: "value_changed",
+          item: "iphone",
+          observation_ref: "M99",
+          text: "iPhone app: not recorded → in_review. Block v1.",
+        },
+      ],
+    });
+    const view = buildHistoryView({
+      blockId: "H-001",
+      blocks: [entryOf(liveV1())],
+      history,
+      people: people(),
+      now: new Date("2026-11-16T17:00:00+08:00"),
+      viewerId: "u_maya",
+    });
+    expect(view.entries).toHaveLength(1);
+    expect(view.entries[0]).toMatchObject({ kind: "alert", type: "value_changed" });
+    expect(view.entries[0]).not.toHaveProperty("change");
   });
 
   it("history: times come out as +08:00 ISO strings even when stored in another form", () => {

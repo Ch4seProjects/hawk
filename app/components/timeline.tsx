@@ -1,12 +1,13 @@
 import type { ReactNode } from "react";
 import { ALERT_ACCENT, ALERT_TYPE_LABELS, checkStatusText, formatTime, reasonText, stateLabel } from "@/app/components/format";
 import { LockIcon } from "@/app/components/icons";
+import { ThreadLink } from "@/app/components/thread-link";
 import { metaChip, pill } from "@/app/components/ui";
 import type { TimelineEntry } from "@/lib/history-view";
 import type { Verdict } from "@/lib/schemas";
 
 // The history page's timeline (spec §11 History page): one row per entry,
-// oldest first, each with its time and block version. An observation shows
+// newest first, each with its time and block version at the top left. An observation shows
 // the AI's reading beside what code decided (demo Part 2, Mon 13:00), so
 // rejected, duplicate and unclear readings are seen not to count. It only
 // renders `buildHistoryView`; every verdict was decided in lib/checks.ts.
@@ -28,12 +29,15 @@ const VERDICT_PILL: Record<Verdict, string> = {
   unclear: "bg-state-not-recorded-bg text-state-not-recorded",
 };
 
+/** Every R37 alert text ends with "Block vN."; the row's version chip already shows it. */
+const BLOCK_SUFFIX = /\s*Block v\d+\.$/;
+
 /** Verdicts that stored a value; the rest were seen and did not count. */
 const COUNTED: ReadonlySet<Verdict> = new Set<Verdict>(["accepted", "downgraded_to_claimed"]);
 
 function When({ at, version }: { at: string; version: number | null | undefined }) {
   return (
-    <p className="flex shrink-0 flex-wrap items-center gap-2 text-meta text-ink-muted tabular-nums sm:w-48 sm:pt-0.5">
+    <p className="flex shrink-0 flex-wrap content-start items-center gap-2 self-start text-meta text-ink-muted tabular-nums sm:w-48 sm:pt-0.5">
       <time dateTime={at}>{formatTime(at)}</time>
       {version === null || version === undefined ? null : <span className={metaChip}>{`v${version}`}</span>}
     </p>
@@ -42,12 +46,11 @@ function When({ at, version }: { at: string; version: number | null | undefined 
 
 function CheckRow({ entry }: { entry: Extract<TimelineEntry, { kind: "check" }> }) {
   return (
-    <div className="flex flex-col gap-2">
-      <p className="text-body text-ink">
-        <span className="font-medium">Check ran</span> · {checkStatusText(entry.status)}
-      </p>
+    <div className="flex flex-col gap-1">
+      <p className="text-body font-medium text-ink">Check ran</p>
+      <p className="max-w-prose text-body text-ink-muted">{checkStatusText(entry.status)}</p>
       {entry.blockedSources.length > 0 ? (
-        <ul className="flex flex-wrap gap-2" aria-label="Blocked sources">
+        <ul className="mt-1 flex flex-wrap gap-2" aria-label="Blocked sources">
           {entry.blockedSources.map((source) => (
             <li key={source} className={`${pill} bg-blocked-bg text-blocked`}>
               <LockIcon size={14} />
@@ -130,10 +133,20 @@ function ObservationRow({ entry }: { entry: Extract<TimelineEntry, { kind: "obse
 function AlertRow({ entry }: { entry: Extract<TimelineEntry, { kind: "alert" }> }) {
   return (
     <div className={`flex flex-col gap-1 border-l-4 pl-3 ${ALERT_ACCENT[entry.type]}`}>
-      <p className="text-body text-ink">
-        <span className="font-medium">Alert</span> · {ALERT_TYPE_LABELS[entry.type]}
-      </p>
-      <p className="max-w-prose text-body break-words text-ink">{entry.text}</p>
+      <p className="text-body font-medium text-ink">{ALERT_TYPE_LABELS[entry.type]}</p>
+      {entry.change === undefined ? (
+        <p className="max-w-prose text-body break-words text-ink-muted">{entry.text.replace(BLOCK_SUFFIX, "")}</p>
+      ) : (
+        <>
+          <p className="max-w-prose text-body break-words text-ink-muted">
+            {entry.change.label}: {stateLabel(entry.change.from)} →{" "}
+            <span className="font-medium text-ink">{stateLabel(entry.change.to)}</span>.
+          </p>
+          <p>
+            <ThreadLink link={entry.change.link} label={entry.change.label} />
+          </p>
+        </>
+      )}
     </div>
   );
 }

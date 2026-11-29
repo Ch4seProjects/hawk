@@ -6,7 +6,7 @@ import { Timeline } from "@/app/components/timeline";
 import { VIEWER_COOKIE } from "@/lib/actions";
 
 // History (spec §11 History page, ADR 0035): one block's timeline of checks,
-// readings with code's verdict, alerts (R38) and missed checks, oldest first.
+// readings with code's verdict, alerts (R38) and missed checks, newest first.
 // Shown to every Hawk user. An unknown block id is a 404.
 
 export default async function HistoryPage({ params }: PageProps<"/blocks/[id]">) {

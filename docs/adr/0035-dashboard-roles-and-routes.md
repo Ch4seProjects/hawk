@@ -104,7 +104,7 @@ Milestone 8 makes all seven demo moments clickable at `http://localhost:3000`. T
 
 `lib/history-view.ts` (`buildHistoryView`, `buildThreadView`) and `lib/diff.ts` (`diffBlocks`) are pure. They share `nameOf`, `cardVersion`, `alertVersion`, `findViewer` and `seesAlerts` with `lib/dashboard.ts`.
 
-- **Timeline:** oldest first by instant. Ties go check, observation, alert, missed, then history order. Observations sit at their message time, so M02 (Mon 10:02) comes before the Mon 13:00 check that read it.
+- **Timeline:** oldest first by instant (now newest first: see "History page redesign" below). Ties go check, observation, alert, missed, then history order. Observations sit at their message time, so M02 (Mon 10:02) comes before the Mon 13:00 check that read it.
 - **Times:** +08:00 ISO strings.
 - **Alert version:** the same derivation as the dashboard (`alertVersion`).
 - **Missed entry:** `at` is the slot; `recordedAt` is `detected_at`. `version` is set only when a check at `detected_at` exists (the Thu 13:00 miss: recorded Thu 17:00, version 2).
@@ -315,6 +315,34 @@ In the same manual UI review the user redesigned the review page, `/blocks/[id]/
 - The card's manager button, "Review and approve vN" in spec §11, is now "Review".
 
 **Process note.** As before, the code came first during the live review, and the tests were added before the commit. Tests: `tests/block-words.test.ts` (new: names, lists, sources, stages, days, schedule, dates, done when, field and value words) and `tests/page-data.test.ts` ("review: v1 comes with its parsed block and the chat's threads (T-103 forbidden)" and "review: a version that does not parse as a block (H-002's draft) has no block, so only its JSON shows"). Reject has its own `R39:` tests ([ADR 0037](0037-reject-sends-a-version-back-to-draft.md)). The page itself is covered by the walk-through (decision 16).
+
+### History page redesign (confirmed by the user on 2026-11-29)
+
+In the same manual UI review the user redesigned the History page timeline, `/blocks/[id]` (`lib/history-view.ts`, `app/components/timeline.tsx`).
+
+1. **Newest first.** `buildHistoryView` returns entries by time, newest first.
+   - At one instant the order is missed, alert, observation, check. This is the exact reverse of the old oldest-first order. `KIND_RANK` still ranks check < observation < alert < missed, the order things happen; the sort reverses it.
+   - Within one kind at one instant, the later history entry comes first.
+   - So at Mon 09:00 the `source_blocked` alert sits above the check that raised it. Observations still sit at their message time, so the Mon 13:00 check and its alert sit above M02 (Mon 10:02), the message that check read.
+2. **Time column at the top.** Each row's time and version chip (e.g. "Mon 16 Nov 10:02 · v1") sit at the top left of the entry, not centred on it.
+3. **Alert rows** keep their coloured left bar (`ALERT_ACCENT`) and read as three lines:
+   1. The alert type as the title, e.g. "Value changed" (`ALERT_TYPE_LABELS`), with no "Alert ·" prefix.
+   2. For a `value_changed` or `claim_without_proof` alert whose observation is found: "iPhone app: not recorded → **in review**.", with values in `stateLabel` words, as on the Notifications panel.
+   3. **Link to thread** (`ThreadLink`) to the message.
+   - Any other alert (source blocked, check missed, done, expired) shows its R37 text without the trailing "Block vN." (the version chip shows it), and no link.
+   - The R37 `text` stored in history is unchanged; only the display drops the suffix.
+4. **Check ran rows** read as three lines:
+   1. "Check ran" as the title.
+   2. The status sentence (`checkStatusText`), e.g. "partial: a source was blocked or an AI call failed; unread messages are tried again next check".
+   3. The blocked-source pills, e.g. "Source T-103 blocked".
+5. **View-model:** alert entries gain `change?: AlertChange`. It comes from `alertChange(alert, block, history, people)` in `lib/dashboard.ts`, the same data as the Notifications panel and the toasts, built for the version the page shows (the card version, else the highest parsed one). A `source_blocked` alert has no `change` key.
+
+**What this replaces.** These earlier bullets stay as history:
+- Batches E and F logic, "Timeline: oldest first by instant. Ties go check, observation, alert, missed, then history order." It is now newest first: missed, alert, observation, check, and the later history entry first.
+- The alert row "Alert · <type>" with the full R37 text. It is now the type as the title, then the change (or the text without "Block vN.") and "Link to thread".
+- The check row "Check ran · <status>" on one line. It is now "Check ran", the status sentence and the blocked-source pills, each on its own line.
+
+**Tests:** `tests/history-view.test.ts`: the 9 tests that pinned oldest first now pin newest first (e.g. "history: within one instant the order is missed, alert, observation, check, whatever the stored order"), plus "history: the newest-first list is exactly the oldest-first order reversed", "history: within one kind at one instant, the later history entry comes first", "history: at the end of the week the newest entry is first, the oldest last, and times never go up", "R37: the M02 value_changed alert carries the change: iPhone app, not recorded to in_review, with M02's link", "R37: each M06 claim_without_proof alert carries a change to claimed, from the item's previous value", "R37: every alert's change is what alertChange gives for the shown block, and only message alerts have one", "R36: the source_blocked alert has no change key at all", "history: an alert whose observation is not in the history has no change key" and "R38: a viewer outside visible_to gets no alert entries all week, so no alert change leaks". The page itself is covered by the walk-through (decision 16).
 
 ## Alternatives considered
 
