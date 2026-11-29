@@ -1,4 +1,4 @@
-import { loadFixtures, selectReader } from "@/lib/ai";
+import { loadFixtures, selectReader, usageLine } from "@/lib/ai";
 import { readClock, writeClock } from "@/lib/clock";
 import { SgtTimestamp } from "@/lib/schemas";
 import { toSgtIso } from "@/lib/sgt";
@@ -70,7 +70,8 @@ export function summaryLine(summary: CheckSummary): string {
  * Runs the check command and returns the lines to print. Everything that can
  * be rejected (arguments, reader choice, fixtures) is checked before the
  * clock is written. With `--at` the clock is set to it; without, the current
- * clock is used and left unchanged.
+ * clock is used and left unchanged. A reader with usage (the real one) adds
+ * an `AI: ...` line last.
  */
 export async function runCheckCli({ argv, seedDir, stateDir, fixturesPath, env }: CheckCliOptions): Promise<string[]> {
   const { at } = parseCheckArgs(argv);
@@ -80,6 +81,8 @@ export async function runCheckCli({ argv, seedDir, stateDir, fixturesPath, env }
   const now = readClock(stateDir);
 
   const summaries = await runCheck({ seedDir, stateDir, now, reader });
-  if (summaries.length === 0) return [`check at ${toSgtIso(now)}: no live blocks, nothing ran`];
-  return summaries.map(summaryLine);
+  const lines =
+    summaries.length === 0 ? [`check at ${toSgtIso(now)}: no live blocks, nothing ran`] : summaries.map(summaryLine);
+  const usage = usageLine(reader);
+  return usage === null ? lines : [...lines, usage];
 }

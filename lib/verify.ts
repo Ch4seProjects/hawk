@@ -2,7 +2,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { isDeepStrictEqual } from "node:util";
-import { loadFixtures, selectReader, type MessageReader } from "@/lib/ai";
+import { loadFixtures, selectReader, usageLine, type MessageReader } from "@/lib/ai";
 import { readBlocks } from "@/lib/blocks";
 import { readHistory } from "@/lib/history";
 import { isStuck } from "@/lib/schedule";
@@ -248,21 +248,24 @@ export async function replayAnswerKey({ seedDir, key, reader }: ReplayOptions): 
 /**
  * One line per slot (`<at>  PASS`, `<at>  PASS  (skipped)` or
  * `<at>  FAIL  <mismatch>; <mismatch>`) and a summary line
- * `<passed>/<total> slots match the answer key`.
+ * `<passed>/<total> slots match the answer key`. With a `reader` that has
+ * usage (the real one), an `AI: ...` line comes last.
  */
-export function formatReport(reports: SlotReport[]): string[] {
+export function formatReport(reports: SlotReport[], reader?: MessageReader): string[] {
   const rows = reports.map((r) => {
     if (!r.pass) return `${r.at}  FAIL  ${r.mismatches.join("; ")}`;
     return r.run ? `${r.at}  PASS` : `${r.at}  PASS  (skipped)`;
   });
   const passed = reports.filter((r) => r.pass).length;
-  return [...rows, `${passed}/${reports.length} slots match the answer key`];
+  const lines = [...rows, `${passed}/${reports.length} slots match the answer key`];
+  const usage = reader === undefined ? null : usageLine(reader);
+  return usage === null ? lines : [...lines, usage];
 }
 
 /**
  * The testable part of `scripts/verify.ts`: loads the key and fixtures, picks
- * the reader from `env` (throws for `HAWK_AI=real` until M7), replays, and
- * returns the lines to print with exit code 1 if any slot failed.
+ * the reader from `env` (`HAWK_AI=real` throws without `ANTHROPIC_API_KEY`),
+ * replays, and returns the lines to print with exit code 1 if any slot failed.
  */
 export async function runVerifyCli({
   seedDir,
@@ -273,5 +276,5 @@ export async function runVerifyCli({
   const key = AnswerKeySchema.parse(JSON.parse(fs.readFileSync(keyPath, "utf8")));
   const reader = selectReader(env, loadFixtures(fixturesPath));
   const reports = await replayAnswerKey({ seedDir, key, reader });
-  return { lines: formatReport(reports), exitCode: reports.every((r) => r.pass) ? 0 : 1 };
+  return { lines: formatReport(reports, reader), exitCode: reports.every((r) => r.pass) ? 0 : 1 };
 }

@@ -13,7 +13,8 @@ import { formatReport, replayAnswerKey, runVerifyCli, type SlotReport } from "@/
 // every field of each slot with the key. `formatReport` prints one row per slot
 // plus a summary; `runVerifyCli` is the testable part of `npm run verify`.
 // Every instant comes from the answer key as an explicit +08:00 string; real
-// time is never read (ADR 0009, 0010). The AI is always the mock.
+// time is never read (ADR 0009, 0010). The AI is the mock here; HAWK_AI=real
+// (M7) needs ANTHROPIC_API_KEY and is only checked for its fail-fast error.
 
 const ROOT = path.resolve(__dirname, "..");
 const SEED_DIR = path.join(ROOT, "data", "seed");
@@ -404,7 +405,13 @@ describe("runVerifyCli", () => {
     expect(snapshotDir(SEED_DIR)).toEqual(seedBefore);
   });
 
-  it("verify: HAWK_AI=real is rejected until the real reader arrives in M7", async () => {
-    await expect(cli(FIXTURES, { HAWK_AI: "real" })).rejects.toThrow(/M7/);
+  it("verify: HAWK_AI=real without ANTHROPIC_API_KEY is rejected, naming the missing key", async () => {
+    await expect(cli(FIXTURES, { HAWK_AI: "real" })).rejects.toThrow(/ANTHROPIC_API_KEY/);
+  });
+
+  it("usage: with the mock reader no line is an AI usage line", async () => {
+    const { lines } = await cli();
+    expect(lines.length).toBeGreaterThan(0);
+    expect(lines.filter((l) => l.startsWith("AI:"))).toEqual([]);
   });
 });
