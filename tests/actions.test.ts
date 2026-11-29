@@ -6,7 +6,15 @@ import { BlockSchema, type Block } from "@/lib/schemas";
 import { resetState, SIM_START } from "@/lib/state";
 import { approveVersion, proposeVersion } from "@/lib/versions";
 import { loadPeople } from "@/lib/worker";
-import { approve, loadWednesdayEdit, saveEdit, viewerFrom } from "@/lib/actions";
+import {
+  approve,
+  loadWednesdayEdit,
+  reject,
+  saveEdit,
+  viewerFrom,
+  type RejectActionInput,
+  type RejectResult,
+} from "@/lib/actions";
 
 // Plan milestone 8 batch C, step 3 (spec §3, §11 Edit and approve, §8 R11,
 // R12; ADR 0034, 0035). `lib/actions.ts` holds the plain functions the Server
@@ -259,6 +267,137 @@ describe("lib/actions approve", () => {
     expect(result.ok).toBe(false);
     if (!result.ok) expect(result.error).toMatch(/not in review/i);
     expect(snapshot(stateDir)).toEqual(before);
+  });
+});
+
+// --- reject (R39) -------------------------------------------------------------
+//
+// User-approved 2026-11-29: the manager sends a version in review back to
+// draft with a short reason. `reject` checks the viewer is a manager, then
+// calls `rejectVersion`; a refusal returns `{ ok: false, error }` (never a
+// throw) and writes nothing.
+
+const WED_1030 = "2026-11-18T10:30:00+08:00";
+const REASON = "Please keep T-103 in the sources until Raj confirms access.";
+
+const rejectAs = (stateDir: string, viewerId: string, input: Partial<RejectActionInput> = {}): RejectResult =>
+  reject({
+    stateDir,
+    viewerId,
+    blockId: "H-001",
+    version: 2,
+    reason: REASON,
+    people: people(),
+    now: new Date(WED_1030),
+    ...input,
+  });
+
+const readRaw = (stateDir: string, name: string): Record<string, unknown> =>
+  JSON.parse(fs.readFileSync(blockFile(stateDir, name), "utf8")) as Record<string, unknown>;
+
+describe("lib/actions reject", () => {
+  it("R39: Maya's reject of v2 returns ok with version 2 and writes v2 as a draft carrying her reason", () => {
+    const stateDir = v2Waiting();
+
+    const result = rejectAs(stateDir, "u_maya");
+
+    expect(result).toEqual({ ok: true, version: 2 });
+    const v2 = readRaw(stateDir, "H-001.v2.json");
+    expect(v2.status).toBe("draft");
+    expect(v2.approved_by).toBeNull();
+    expect(v2.approved_at).toBeNull();
+    expect(v2.rejection).toEqual({ by: "u_maya", at: WED_1030, reason: REASON });
+    // v1 keeps running (R13).
+    expect(readBlockFile(stateDir, "H-001.v1.json").status).toBe("live");
+  });
+
+  it.each([
+    ["Leo (the coordinator)", "u_leo"],
+    ["Raj (not a Hawk user)", "u_raj"],
+    ["an unknown id", "u_nobody"],
+  ])("R39: a reject by %s is refused with the manager-only message and nothing is written", (_label, viewerId) => {
+    const stateDir = v2Waiting();
+    const before = snapshot(stateDir);
+
+    const result = rejectAs(stateDir, viewerId);
+
+    expect(result.ok).toBe(false);
+    if (!result.ok) expect(result.error).toContain("Only a manager can send a version back");
+    expect(snapshot(stateDir)).toEqual(before);
+  });
+
+  it("R39: rejecting the live v1 returns ok false (not in review), no throw, and nothing is written", () => {
+    const stateDir = v2Waiting();
+    const before = snapshot(stateDir);
+
+    const result = rejectAs(stateDir, "u_maya", { version: 1 });
+
+    expect(result.ok).toBe(false);
+    if (!result.ok) expect(result.error).toMatch(/not in review/);
+    expect(snapshot(stateDir)).toEqual(before);
+  });
+
+  it("R39: rejecting a version that does not exist returns ok false (No version), no throw, nothing written", () => {
+    const stateDir = liveV1();
+    const before = snapshot(stateDir);
+
+    const result = rejectAs(stateDir, "u_maya");
+
+    expect(result.ok).toBe(false);
+    if (!result.ok) expect(result.error).toMatch(/No version/);
+    expect(snapshot(stateDir)).toEqual(before);
+  });
+
+  it.each([
+    ["empty", ""],
+    ["only whitespace", "   \n "],
+  ])("R39: a reason that is %s returns ok false (reason is required) and nothing is written", (_label, reason) => {
+    const stateDir = v2Waiting();
+    const before = snapshot(stateDir);
+
+    const result = rejectAs(stateDir, "u_maya", { reason });
+
+    expect(result.ok).toBe(false);
+    if (!result.ok) expect(result.error).toMatch(/reason is required/);
+    expect(snapshot(stateDir)).toEqual(before);
+  });
+
+  it("R39: a reason longer than 280 characters returns ok false naming 280 and nothing is written", () => {
+    const stateDir = v2Waiting();
+    const before = snapshot(stateDir);
+
+    const result = rejectAs(stateDir, "u_maya", { reason: "d".repeat(281) });
+
+    expect(result.ok).toBe(false);
+    if (!result.ok) expect(result.error).toMatch(/280/);
+    expect(snapshot(stateDir)).toEqual(before);
+  });
+
+  it("R39: a version in review that fails lint can still be sent back", () => {
+    const stateDir = v2Waiting({ goal: "Keep an eye on the apps." });
+
+    const result = rejectAs(stateDir, "u_maya");
+
+    expect(result).toEqual({ ok: true, version: 2 });
+    expect(readRaw(stateDir, "H-001.v2.json").status).toBe("draft");
+  });
+
+  it("R39: after a reject, Leo's save of a v3 (no rejection key) goes through saveEdit as in_review", () => {
+    const stateDir = v2Waiting();
+    expect(rejectAs(stateDir, "u_maya")).toEqual({ ok: true, version: 2 });
+
+    const result = saveEdit({
+      stateDir,
+      seedDir: SEED_DIR,
+      viewerId: "u_leo",
+      blockId: "H-001",
+      json: wednesdayWith({ version: 3 }),
+      now: new Date(WED_13),
+    });
+
+    expect(result.ok).toBe(true);
+    if (result.ok) expect(result.version).toBe(3);
+    expect(readRaw(stateDir, "H-001.v3.json").status).toBe("in_review");
   });
 });
 

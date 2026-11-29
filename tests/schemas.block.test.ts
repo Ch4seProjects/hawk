@@ -7,6 +7,8 @@ import {
   AlertTypeSchema,
   BlockStatusSchema,
   StopReasonSchema,
+  RejectionSchema,
+  REJECTION_REASON_MAX,
   type Block,
 } from "@/lib/schemas";
 
@@ -555,5 +557,108 @@ describe("BlockSchema approval fields (R10)", () => {
       block({ status: "live", approved_by: "u_maya", approved_at: "2026-11-16T08:00:00+08:00" }),
     );
     expect(result.success).toBe(true);
+  });
+});
+
+// R39 (user-approved 2026-11-29): the manager can send a version in review
+// back to draft with a short reason the coordinator sees. `rejection` is the
+// one optional block field, so every existing seed file stays valid. It may
+// only sit on a `draft`; the reason is 1–280 characters after trimming.
+describe("BlockSchema rejection (R39)", () => {
+  const REJECTED_AT = "2026-11-18T10:30:00+08:00";
+
+  const rejection = (overrides: Obj = {}): Obj => ({
+    by: "u_maya",
+    at: REJECTED_AT,
+    reason: "Please keep T-103 in the sources.",
+    ...overrides,
+  });
+
+  const rejectedDraft = (overrides: Obj = {}): Obj =>
+    block({ version: 2, status: "draft", rejection: rejection(overrides) });
+
+  it("R39: REJECTION_REASON_MAX is 280", () => {
+    expect(REJECTION_REASON_MAX).toBe(280);
+  });
+
+  it("R39: RejectionSchema accepts { by, at (+08:00), reason } and returns it unchanged", () => {
+    const result = RejectionSchema.safeParse(rejection());
+    expect(result.success).toBe(true);
+    expect(result.data).toEqual(rejection());
+  });
+
+  it("R39: a draft with a valid rejection parses and keeps the rejection", () => {
+    const result = BlockSchema.safeParse(rejectedDraft());
+    expect(result.success).toBe(true);
+    expect(result.data?.rejection).toEqual(rejection());
+  });
+
+  it("R39: a block without rejection still parses (the existing seed shape)", () => {
+    const result = BlockSchema.safeParse(h001());
+    expect(result.success).toBe(true);
+    expect(result.data).not.toHaveProperty("rejection");
+  });
+
+  it.each([
+    ["in_review", {}],
+    ["live", { approved_by: "u_maya", approved_at: "2026-11-16T08:00:00+08:00" }],
+    ["stopped", { approved_by: "u_maya", approved_at: "2026-11-16T08:00:00+08:00", stop_reason: "superseded" }],
+    ["paused", { approved_by: "u_maya", approved_at: "2026-11-16T08:00:00+08:00" }],
+  ])("R39: a %s block that carries a rejection fails at path rejection", (status, extra) => {
+    const result = BlockSchema.safeParse(block({ status, ...extra, rejection: rejection() }));
+    expect(result.success).toBe(false);
+    expect(issuePaths(result)).toContainEqual(["rejection"]);
+  });
+
+  it.each([
+    ["empty", ""],
+    ["one space", " "],
+    ["spaces, a tab and a newline", "  \t\n "],
+  ])("R39: a rejection reason that is %s fails", (_label, reason) => {
+    expect(RejectionSchema.safeParse(rejection({ reason })).success).toBe(false);
+    const result = BlockSchema.safeParse(rejectedDraft({ reason }));
+    expect(result.success).toBe(false);
+    expect(issuePaths(result).some((p) => p[0] === "rejection")).toBe(true);
+  });
+
+  it("R39: a 281-character reason fails (at most 280)", () => {
+    const reason = "a".repeat(281);
+    expect(RejectionSchema.safeParse(rejection({ reason })).success).toBe(false);
+    const result = BlockSchema.safeParse(rejectedDraft({ reason }));
+    expect(result.success).toBe(false);
+    expect(issuePaths(result).some((p) => p[0] === "rejection")).toBe(true);
+  });
+
+  it("R39: a 280-character reason passes", () => {
+    const reason = "a".repeat(280);
+    expect(RejectionSchema.safeParse(rejection({ reason })).success).toBe(true);
+    expect(BlockSchema.safeParse(rejectedDraft({ reason })).success).toBe(true);
+  });
+
+  it("R39: a 1-character reason passes", () => {
+    expect(RejectionSchema.safeParse(rejection({ reason: "x" })).success).toBe(true);
+  });
+
+  it("R39: a rejection with an extra key fails", () => {
+    expect(RejectionSchema.safeParse(rejection({ note: "also check T-104" })).success).toBe(false);
+    expect(BlockSchema.safeParse(rejectedDraft({ note: "also check T-104" })).success).toBe(false);
+  });
+
+  it.each(["by", "at", "reason"])("R39: a rejection missing %s fails", (key) => {
+    expect(RejectionSchema.safeParse(omit(rejection(), key)).success).toBe(false);
+  });
+
+  it("R39: a rejection whose at is a Z timestamp fails (+08:00 only, ADR 0010)", () => {
+    expect(RejectionSchema.safeParse(rejection({ at: "2026-11-18T02:30:00Z" })).success).toBe(false);
+  });
+
+  it("R39: a rejection whose by is empty fails", () => {
+    expect(RejectionSchema.safeParse(rejection({ by: "" })).success).toBe(false);
+  });
+
+  it("R39: a rejection given as a string instead of an object fails", () => {
+    const result = BlockSchema.safeParse(block({ status: "draft", rejection: "Please keep T-103." }));
+    expect(result.success).toBe(false);
+    expect(issuePaths(result).some((p) => p[0] === "rejection")).toBe(true);
   });
 });

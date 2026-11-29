@@ -8,8 +8,8 @@ export type FieldChange =
   | { field: string; kind: "changed"; from: unknown; to: unknown }
   | { field: string; kind: "list"; added: unknown[]; removed: unknown[] };
 
-/** Lifecycle fields: they change on every new version or approval, so they are not shown. */
-const IGNORED = new Set<string>(["version", "status", "approved_by", "approved_at", "stop_reason"]);
+/** Lifecycle fields: they change on every new version, approval or send-back (R39), so they are not shown. */
+const IGNORED = new Set<string>(["version", "status", "approved_by", "approved_at", "stop_reason", "rejection"]);
 
 /** Block fields in `BlockSchema` order. */
 const FIELDS = Object.keys(BlockSchema.shape) as (keyof Block)[];

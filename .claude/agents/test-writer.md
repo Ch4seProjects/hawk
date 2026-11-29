@@ -1,6 +1,6 @@
 ---
 name: test-writer
-description: TDD step 1 for Hawk. Turns spec rules (R1–R38 in docs/build-spec.md §8) into FAILING Vitest tests titled by rule ID, and writes mock/adversarial AI fixtures. Use before any feature code is written for a rule or behaviour. Edits only tests/ and fixtures/.
+description: TDD step 1 for Hawk. Turns spec rules (R1–R39 in docs/build-spec.md §8) into FAILING Vitest tests titled by rule ID, and writes mock/adversarial AI fixtures. Use before any feature code is written for a rule or behaviour. Edits only tests/ and fixtures/.
 tools: Read, Grep, Glob, Edit, Write, Bash
 model: inherit
 color: red

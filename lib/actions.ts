@@ -2,12 +2,12 @@ import fs from "node:fs";
 import path from "node:path";
 import { lintBlock, type LintReason } from "@/lib/lint";
 import type { Person } from "@/lib/schemas";
-import { approveVersion, proposeVersion } from "@/lib/versions";
+import { approveVersion, proposeVersion, rejectVersion } from "@/lib/versions";
 import { loadPeople } from "@/lib/worker";
 
-// The plain functions behind the edit and approve Server Actions (spec §3,
-// §11; R11, R12; ADR 0034, 0035). Each checks the viewer's role first, then
-// calls `proposeVersion` / `approveVersion`. A user error never throws: it
+// The plain functions behind the edit, approve and send-back Server Actions
+// (spec §3, §11; R11, R12, R39; ADR 0034, 0035). Each checks the viewer's role
+// first, then calls `proposeVersion` / `approveVersion` / `rejectVersion`. A user error never throws: it
 // returns `{ ok: false, error }` with a plain message and nothing is written.
 // Time comes in as `now` (ADR 0009).
 
@@ -41,6 +41,19 @@ export type ApproveActionInput = {
 };
 
 export type ApproveResult = { ok: true; version: number } | { ok: false; error: string };
+
+export type RejectActionInput = {
+  stateDir: string;
+  viewerId: string;
+  blockId: string;
+  version: number;
+  /** The manager's reason, as typed; `rejectVersion` trims and checks it. */
+  reason: string;
+  people: Person[];
+  now: Date;
+};
+
+export type RejectResult = { ok: true; version: number } | { ok: false; error: string };
 
 /** Short reason text for an unknown thrown value. */
 const reason = (error: unknown): string => (error instanceof Error ? error.message : String(error));
@@ -95,6 +108,23 @@ export function approve({ stateDir, viewerId, blockId, version, people, now }: A
   }
   try {
     const block = approveVersion(stateDir, { blockId, version, by: viewerId, people, now });
+    return { ok: true, version: block.version };
+  } catch (error) {
+    return { ok: false, error: reason(error) };
+  }
+}
+
+/**
+ * R39: sends `blockId` v`version` back to draft through `rejectVersion`.
+ * Refused, with nothing written, if the viewer is not a manager or
+ * `rejectVersion` refuses it (missing, not in review, reason empty or too long).
+ */
+export function reject({ stateDir, viewerId, blockId, version, reason: why, people, now }: RejectActionInput): RejectResult {
+  if (roleOf(people, viewerId) !== "manager") {
+    return { ok: false, error: `Only a manager can send a version back; ${viewerId} is not one.` };
+  }
+  try {
+    const block = rejectVersion(stateDir, { blockId, version, by: viewerId, people, reason: why, now });
     return { ok: true, version: block.version };
   } catch (error) {
     return { ok: false, error: reason(error) };

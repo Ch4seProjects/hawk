@@ -94,7 +94,7 @@ Borders, dividers, numbering, badges and labels appear only when they carry mean
 - Respect `prefers-reduced-motion` (a global rule in `globals.css` cuts animations and transitions).
 
 ## 6. Copy
-- Buttons name the action from the user's view: "Approve v2", "Run next check", "Edit block". Not "Submit" or "OK".
+- Buttons name the action from the user's view: "Approve", "Reject", "Review", "Run next check", "Edit block". Not "Submit" or "OK". Keep version numbers out of button labels; the meta line or a badge already names the version.
 - One action keeps one name through the whole flow (button, confirmation, history entry).
 - Plain words, active voice, sentence case.
 - **Empty states** say what it means and what happens next, e.g. "Nothing needs you today. Next check Tue 17 Nov 13:00."

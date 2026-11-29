@@ -4,7 +4,7 @@ import { cookies } from "next/headers";
 import { refresh, revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import type { ActionResult, DevActionState } from "@/app/action-types";
-import { approve, saveEdit, VIEWER_COOKIE, viewerFrom } from "@/lib/actions";
+import { approve, reject, saveEdit, VIEWER_COOKIE, viewerFrom } from "@/lib/actions";
 import { appDevContext, appDirs, isDemo } from "@/lib/app-env";
 import { readClock } from "@/lib/clock";
 import { NoLiveBlockError, reset, runNext, runUntil, skipNext, type StepResult } from "@/lib/dev";
@@ -13,8 +13,9 @@ import { loadPeople } from "@/lib/worker";
 
 // Server Actions behind the dashboard's buttons (spec §3, §10, §11; ADR 0035).
 // Thin entry points: each reads the environment, the viewer cookie and (for
-// edit and approve) the clock, then calls lib/dev.ts or lib/actions.ts, which
-// decide everything and check the role again (R11, R12). Reachable by direct
+// edit, approve and send back) the clock, then calls lib/dev.ts or
+// lib/actions.ts, which decide everything and check the role again (R11, R12,
+// R39). Reachable by direct
 // POST, so every check happens here, never only in the UI.
 
 /** A form field as a string, or undefined when missing or a file. */
@@ -112,6 +113,36 @@ export async function approveAction(_prev: ActionResult | null, formData: FormDa
   const people = loadPeople(seedDir);
   const viewer = viewerFrom(await viewerCookie(), people);
   const result = approve({ stateDir, viewerId: viewer.id, blockId, version, people, now: readClock(stateDir) });
+  if (!result.ok) return { ok: false, error: result.error };
+
+  revalidatePath("/");
+  redirect("/");
+}
+
+/**
+ * R39: sends `blockId` v`version` back to draft with the form's `reason`,
+ * through `reject` with the viewer from the cookie and `now` from the clock;
+ * on success, back to the dashboard.
+ */
+export async function rejectAction(_prev: ActionResult | null, formData: FormData): Promise<ActionResult> {
+  const blockId = field(formData, "blockId");
+  const version = Number(field(formData, "version"));
+  if (!blockId || !Number.isInteger(version) || version < 1) {
+    return { ok: false, error: "The form is missing the block id or a valid version." };
+  }
+
+  const { seedDir, stateDir } = appDirs(process.env, process.cwd());
+  const people = loadPeople(seedDir);
+  const viewer = viewerFrom(await viewerCookie(), people);
+  const result = reject({
+    stateDir,
+    viewerId: viewer.id,
+    blockId,
+    version,
+    reason: field(formData, "reason") ?? "",
+    people,
+    now: readClock(stateDir),
+  });
   if (!result.ok) return { ok: false, error: result.error };
 
   revalidatePath("/");

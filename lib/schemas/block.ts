@@ -60,8 +60,26 @@ export const CheckTimesSchema = z.strictObject({
 });
 export type CheckTimes = z.infer<typeof CheckTimesSchema>;
 
+/** R39: the longest reason a manager can give when sending a version back. */
+export const REJECTION_REASON_MAX = 280;
+
 /**
- * Spec §7 Block; every field is required (nullable ones may be null).
+ * R39: who sent a version in review back to draft, when (`+08:00`) and why.
+ * The reason is 1–280 characters after trimming; it is checked, not changed.
+ */
+export const RejectionSchema = z.strictObject({
+  by: Id,
+  at: SgtTimestamp,
+  reason: z.string().refine((reason) => {
+    const length = reason.trim().length;
+    return length >= 1 && length <= REJECTION_REASON_MAX;
+  }, `Reason must be 1–${REJECTION_REASON_MAX} characters after trimming`),
+});
+export type Rejection = z.infer<typeof RejectionSchema>;
+
+/**
+ * Spec §7 Block; every field is required (nullable ones may be null) except
+ * `rejection` (R39), which only a sent-back `draft` carries.
  * `approved_by` and `approved_at` are both null or both set, so an approved
  * block always has a go-live time (R10, R33; ADR 0034).
  */
@@ -93,9 +111,14 @@ export const BlockSchema = z
     stop_when: z.literal("done_or_expired"),
     expires_on: IsoDate,
     stop_reason: StopReasonSchema.nullable(),
+    rejection: RejectionSchema.optional(),
   })
   .refine((block) => (block.approved_by === null) === (block.approved_at === null), {
     message: "`approved_by` and `approved_at` must be both null or both set.",
     path: ["approved_at"],
+  })
+  .refine((block) => block.rejection === undefined || block.status === "draft", {
+    message: "Only a draft can carry a `rejection` (R39).",
+    path: ["rejection"],
   });
 export type Block = z.infer<typeof BlockSchema>;

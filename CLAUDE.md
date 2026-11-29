@@ -42,7 +42,7 @@ Hooks in `.claude/hooks/` enforce rules 2, 3, 8 and 9, plus no `eval`, mechanica
 ## Where to look
 | Need | File |
 |---|---|
-| Rules R1–R38 | spec §8 |
+| Rules R1–R39 | spec §8 |
 | Block, history, seed data model | spec §7 |
 | AI reader contract | spec §9, ADR 0006 |
 | Seed messages and answer key | spec §12, `docs/answer-key.json` |

@@ -113,7 +113,7 @@ Milestone 8 makes all seven demo moments clickable at `http://localhost:3000`. T
 - **Title and `visible_to`** come from the version the dashboard card uses (`cardVersion`). If no version makes a card (only `draft` or `paused`), the highest parsed version is used.
 - **Thread view:** messages with `timestamp <= now`, sorted by timestamp then id. This is a local copy of the reader's R15 sort, so `lib/reader.ts` keeps exactly its three runtime exports (R16). A forbidden thread gives `{ kind: "forbidden", name }` and never any messages (M04 is never shown). A thread not in `threads.json` gives `not_found`.
 - **Diff (`diffBlocks(older, newer)`):**
-  - Ignores lifecycle fields (`version`, `status`, `approved_by`, `approved_at`, `stop_reason`).
+  - Ignores lifecycle fields (`version`, `status`, `approved_by`, `approved_at`, `stop_reason`, and `rejection` since R39, [ADR 0037](0037-reject-sends-a-version-back-to-draft.md); review page redesign; confirmed by the user on 2026-11-29).
   - An array gives one `list` entry: added in the newer block's order, removed in the older block's order.
   - `items` is reported per item as `items.<name>`, with `from` null for an added item and `to` null for a removed one.
   - Any other changed field, nested objects included, gives one `changed` entry.
@@ -262,6 +262,60 @@ In the same manual UI review the user redesigned the alerts: the Latest alerts s
 
 **Process note.** As with the card, the code came first during the live review, and the tests were added before the commit. Tests: `tests/dashboard.moments.test.ts` ("dashboard: Tue 13:00, every alert has the block title, and each change or claim alert has its change") and `tests/dev.test.ts` (the runUntil test now also pins each new alert's change: label, from, to, link).
 
+### Review page redesign (confirmed by the user on 2026-11-29)
+
+In the same manual UI review the user redesigned the review page, `/blocks/[id]/review/[version]`. **Why:** the manager is assumed to be non-technical, so a block shown as JSON is unreadable to them. The page now says the block in plain words, the JSON sits behind a toggle, and the decision comes last, after everything it decides on. The user also added **Reject** (R39, [ADR 0037](0037-reject-sends-a-version-back-to-draft.md)). There is no approval box at the top any more; the meta line under the title already says "H-001 · v1 · in review". Top to bottom:
+
+1. **"What changes from vM to vN"**, only when there is an earlier version to compare. This is `FieldDiff` (`app/components/field-diff.tsx`) in plain words:
+   - Field names as the sheet names them (`fieldWords`), e.g. `sources` is "Where Hawk looks".
+   - List entries "+ added" / "− removed", with values in words (`valueWords`): sources as channel names, with "(Hawk can't read it)" or "(not found in the chat)"; people as names; alert types as words; dates, schedule and stuck days as words.
+   - An item change (`items.<name>`) shows its stages Before and After, one line each, "stage · what it needs". An added item reads "Not tracked before: this adds it."; a removed one "No longer tracked: this removes it."
+   - Any other field shows Before and After values in words.
+   - No changes: "Nothing changed apart from the version number."
+   - Wednesday's v2 reads "Doesn't count: + added a developer saying it works on their own device" and "Where Hawk looks: − removed #leads-private (Hawk can't read it)".
+2. **The review sheet** (`BlockSheet`, `app/components/block-sheet.tsx`). Below the changes it is headed "The whole block as vN". With nothing to compare (v1) it has no visible heading and no note, only a screen-reader-only heading, "vN of this block". Each section is a two-column row (`SheetSection`): the title on the left, in the shared `sheetTitle` style (uppercase, `text-ink`, not muted), and the content on the right, with space between; on a phone the two stack. Sections, in order:
+   - **The request:** the quoted request only.
+   - **Done when:** the goal, then "→ iPhone app is confirmed and Android app is confirmed".
+   - **What Hawk tracks: <items>:** items with identical stages share one table. Each stage, in the block's own order, with what it needs: "a message saying so"; "needs a link"; "needs a link and a login"; "only Maya Tan can confirm" (`author_in`; for a stage other than `confirmed`, "only X can set it"); for `claimed`, "“done” with no proof (flagged to you)".
+   - **Doesn't count:** a bullet list, or "Nothing listed.".
+   - **Where Hawk looks:** readable channel names, then a red ⚠ line for each thread Hawk can't read ("#leads-private: Hawk can't read this thread") or that isn't in the chat ("<id>: this thread isn't in the chat"), then "Whose messages count: Maya Tan, Raj Patel and Kim Lee". At v1 this shows the T-103 problem before approval; the Wednesday edit fixes it.
+   - **Schedule:** "Checks Mon–Fri at 09:00, 13:00 and 17:00 (Singapore)", "“Stuck” after 2 days with no change", "Stops when done, or at the end of Fri 18 Dec 2026".
+   - **Alerts:** "value changes · claims without proof · blocked sources · missed checks · done · expired".
+   - **Who sees it:** names.
+   - **Technical details (JSON):** a closed toggle with the raw JSON, for the coordinator (`TechnicalDetails`). A version that doesn't parse as a block (e.g. H-002's draft) shows "This version can't be read as a block, so only its JSON is shown." with the JSON open.
+3. **"Checks"**, a card with the lint result ("Lint: no problems" or "Lint: N problems" with each reason). It uses the same `SheetSection` row and `sheetTitle` style as the sheet.
+4. **The action row**, at the bottom right:
+   - Approvable (`canApprove`: in review and lint clean): **Reject** (secondary) and **Approve** (primary). Neither has an icon or a version number.
+   - In review but lint fails (`canReject` only): "Lint must pass before this can be approved." and **Reject**.
+   - Any other status: "This version is <status>. Only a version in review can be approved."
+5. **Plain-words helpers:** `app/components/block-words.ts`, all pure: `personName`, `andList`, `sourceWords`, `stageNeeds`, `daysWords` (a run of 3 or more consecutive days reads "Mon–Fri"), `scheduleWords`, `dateWords` (a Singapore calendar date, ADR 0010), `alertWords`, `doneWhenWords`, `FIELD_WORDS`, `fieldWords`, `valueWords`.
+6. **Data:** `loadReviewPage` (`app/page-data.ts`) also returns `block` (the parsed version, or null), `threads` (the chat's threads, from `loadChat(seedDir)`) and `canReject` (raw status `in_review`; lint does not matter, R39).
+7. **Approve modal** (`app/components/approve-dialog.tsx`):
+   - Title "Are you sure you want to approve this?", the same for every version.
+   - A one-line description: "v1 of “Mobile Apps Test Readiness” goes live." or "v2 of “Mobile Apps Test Readiness” goes live and v1 will stop." The block title is in title case; the "vM will stop" wording is kept. It is linked with `aria-describedby`.
+   - A ✕ close button at the top right, and a footer with **Cancel** and **Confirm** ("Approving…" while pending).
+   - Width `min(28rem, 100vw − 2rem)`. This settles the walk-through item "the approve dialog at 375px".
+   - The button that opens it reads **Approve**. A refusal still closes it and shows "Not approved: …" beside the button.
+   - New props `blockTitle` and `before` (the buttons left of Approve in the same row, i.e. Reject).
+8. **Reject modal** (`app/components/reject-dialog.tsx`, R39, [ADR 0037](0037-reject-sends-a-version-back-to-draft.md)), the same native `<dialog>` and width:
+   - Title "Send this back to the coordinator?", with no description line, and the ✕ close button.
+   - A required **Reason** textarea: at most 280 characters, placeholder "What should the coordinator change?", hint "The coordinator sees this on the block."
+   - A footer with **Cancel** and **Reject** ("Sending back…" while pending). It posts `rejectAction`.
+   - A refusal keeps the modal open, with the typed text, and shows "Not sent back: <error>" inside it (`role="alert"`). Success redirects to `/`.
+9. **Block card:** the manager's button now reads **Review**. The "vN waiting for approval" badge still names the version.
+
+**What this replaces.** These earlier bullets stay as history:
+- Decision 4: "v1 has no earlier version, so its page shows the JSON and 'Lint: no problems' instead of a diff". v1's page now shows the review sheet and the Checks card; the JSON is behind "Technical details (JSON)".
+- Decision 5, "Everything else is a page": Reject has a second confirm modal.
+- The E and F pages, "With nothing to compare (v1) it shows the whole JSON and 'There is no earlier version to compare with, so here is the whole block.'". v1 now shows the review sheet with no visible heading and no note.
+- The E and F pages and "Approve only when lint passes": the button label "Approve vN" is now "Approve", and it sits in the action row at the bottom right, not at the top.
+- The E and F pages, "No field changes apart from version and status." It now reads "Nothing changed apart from the version number."
+- The E and F pages, "Diff rendering": `items.<name>` no longer shows Before and After JSON ("No such item: this adds it." / "… removes it."). It shows the stages in words, and other values are in words too.
+- Decision 5 and batch A "Confirm text": the modal question "Approve v2? v1 will stop." (and "Approve v1? It will go live."). The title is now the same for every version, and the "vM will stop" wording moved into the description.
+- The card's manager button, "Review and approve vN" in spec §11, is now "Review".
+
+**Process note.** As before, the code came first during the live review, and the tests were added before the commit. Tests: `tests/block-words.test.ts` (new: names, lists, sources, stages, days, schedule, dates, done when, field and value words) and `tests/page-data.test.ts` ("review: v1 comes with its parsed block and the chat's threads (T-103 forbidden)" and "review: a version that does not parse as a block (H-002's draft) has no block, so only its JSON shows"). Reject has its own `R39:` tests ([ADR 0037](0037-reject-sends-a-version-back-to-draft.md)). The page itself is covered by the walk-through (decision 16).
+
 ## Alternatives considered
 
 - **`request` as the card title:** it is the manager's exact words, stored once and never edited (R12), so the coordinator could not give the card a short label of their own.
@@ -278,4 +332,4 @@ In the same manual UI review the user redesigned the alerts: the Latest alerts s
 - `readBlocks` gives `null` for H-002 (it fails `BlockSchema`), so the Drafts section needs the raw file to lint.
 - README (M9) says the switcher stands in for login.
 - `.env.example` should list `HAWK_STATE_DIR` and `HAWK_SEED_DIR` (batch C).
-- Tests: `tests/dashboard.test.ts`, `tests/dashboard.moments.test.ts`, `tests/dev.test.ts`, `tests/dev.api.test.ts`, `tests/actions.test.ts`, `tests/history-view.test.ts`, `tests/diff.test.ts`, `tests/page-data.test.ts`, `tests/format.test.ts`, plus title tests in `tests/schemas.block.test.ts` and the seed tests.
+- Tests: `tests/dashboard.test.ts`, `tests/dashboard.moments.test.ts`, `tests/dev.test.ts`, `tests/dev.api.test.ts`, `tests/actions.test.ts`, `tests/history-view.test.ts`, `tests/diff.test.ts`, `tests/page-data.test.ts`, `tests/format.test.ts`, `tests/block-words.test.ts`, plus title tests in `tests/schemas.block.test.ts` and the seed tests.

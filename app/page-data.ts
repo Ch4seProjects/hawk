@@ -2,12 +2,13 @@ import { loadWednesdayEdit, viewerFrom } from "@/lib/actions";
 import { appDirs } from "@/lib/app-env";
 import { blockVersions, readRawBlock } from "@/lib/blocks";
 import { readClock } from "@/lib/clock";
+import { rejectionOf, type DraftRejection } from "@/lib/dashboard";
 import { diffBlocks, type FieldChange } from "@/lib/diff";
 import { readHistory } from "@/lib/history";
 import { buildHistoryView, buildThreadView, type HistoryView, type ThreadView } from "@/lib/history-view";
 import { lintBlock, type LintReason } from "@/lib/lint";
 import { loadChat } from "@/lib/reader";
-import type { Block, Person } from "@/lib/schemas";
+import type { Block, Person, Thread } from "@/lib/schemas";
 import { loadPeople } from "@/lib/worker";
 import { readBlockEntries, viewerOptions, type ViewerOption } from "@/app/dashboard-data";
 
@@ -89,16 +90,21 @@ export type EditPageData = {
   source: "latest" | "wednesday";
   /** The seed has a prepared Wednesday edit for this block. */
   hasWednesday: boolean;
+  /** R39: the latest version is a draft a manager sent back: which version, who (name), when and why; else null. */
+  rejection: (DraftRejection & { version: number }) | null;
 };
 
 /**
  * The latest version's raw JSON made into the next draft: version latest + 1,
- * status `in_review`, approval and stop reason cleared. Key order is kept.
- * Only a starting point; `proposeVersion` still checks everything on save.
+ * status `in_review`, approval and stop reason cleared, any `rejection`
+ * dropped (it never carries over, R39). Key order is kept. Only a starting
+ * point; `proposeVersion` still checks everything on save.
  */
 function nextDraftJson(raw: unknown, latest: number): string {
   if (!isObject(raw)) return JSON.stringify(raw ?? null, null, 2);
-  const draft = { ...raw, version: latest + 1, status: "in_review", approved_by: null, approved_at: null, stop_reason: null };
+  const rest: Record<string, unknown> = { ...raw };
+  delete rest.rejection;
+  const draft = { ...rest, version: latest + 1, status: "in_review", approved_by: null, approved_at: null, stop_reason: null };
   return JSON.stringify(draft, null, 2);
 }
 
@@ -133,10 +139,20 @@ export function loadEditPage(ctx: PageContext, blockId: string, load: string | u
 
   const raw = readRawBlock(ctx.stateDir, blockId, latest);
   const title = isObject(raw) ? stringOrNull(raw.title) : null;
+  const sentBack = isObject(raw) && raw.status === "draft" ? rejectionOf(raw.rejection, ctx.people) : null;
+  const rejection = sentBack === null ? null : { version: latest, ...sentBack };
   if (load === "wednesday" && wednesday !== null) {
-    return { blockId, latest, title, json: wednesday, source: "wednesday", hasWednesday: true };
+    return { blockId, latest, title, json: wednesday, source: "wednesday", hasWednesday: true, rejection };
   }
-  return { blockId, latest, title, json: nextDraftJson(raw, latest), source: "latest", hasWednesday: wednesday !== null };
+  return {
+    blockId,
+    latest,
+    title,
+    json: nextDraftJson(raw, latest),
+    source: "latest",
+    hasWednesday: wednesday !== null,
+    rejection,
+  };
 }
 
 export type ReviewPageData = {
@@ -150,12 +166,18 @@ export type ReviewPageData = {
   lint: LintReason[];
   /** The field diff against the version this one would replace; null when there is none (v1). */
   compare: { against: number; changes: FieldChange[] } | null;
-  /** The version's JSON, shown when there is nothing to compare against. */
+  /** The version's JSON, behind "Technical details" (open only when the version does not parse). */
   json: string;
   /** The highest other live version: the one approval would stop. */
   liveVersion: number | null;
   /** Approval is on offer: the raw status is `in_review` and lint is clean (R11). */
   canApprove: boolean;
+  /** Send-back is on offer: the raw status is `in_review`; lint does not matter (R39). */
+  canReject: boolean;
+  /** The version parsed, for the plain-language review sheet; null when it doesn't parse (then only JSON shows). */
+  block: Block | null;
+  /** The chat's threads, so the sheet names channels and flags ones Hawk can't read. */
+  threads: Thread[];
 };
 
 /**
@@ -190,5 +212,8 @@ export function loadReviewPage(ctx: PageContext, blockId: string, version: numbe
     json: JSON.stringify(raw, null, 2),
     liveVersion: live?.version ?? null,
     canApprove: status === "in_review" && lint.length === 0,
+    canReject: status === "in_review",
+    block: self ?? null,
+    threads: loadChat(ctx.seedDir).threads,
   };
 }

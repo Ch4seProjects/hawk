@@ -2,16 +2,20 @@ import { cookies } from "next/headers";
 import { notFound } from "next/navigation";
 import { loadPageContext, loadReviewPage } from "@/app/page-data";
 import { ApproveDialog } from "@/app/components/approve-dialog";
+import { BlockSheet, SheetSection, TechnicalDetails } from "@/app/components/block-sheet";
 import { FieldDiff } from "@/app/components/field-diff";
 import { stateLabel } from "@/app/components/format";
 import { LintResult } from "@/app/components/lint-result";
 import { PageShell, RoleNotice } from "@/app/components/page-shell";
+import { RejectDialog } from "@/app/components/reject-dialog";
 import { VIEWER_COOKIE } from "@/lib/actions";
 
-// Review and approve (spec §11 Edit and approve, ADR 0035 §4–5): manager only.
-// The version's lint at `now`, then the field diff against the version it
-// would replace, or its JSON when there is none (v1). "Approve vN" opens the
-// one confirm modal. An unknown block or version is a 404.
+// Review (spec §11 Edit and approve, ADR 0035 §4–5): manager only. The field
+// diff against the version it would replace (when there is one), the whole
+// version in plain words, its lint at `now` under "Checks", then the decision
+// bottom right: "Approve" opens the one confirm modal; "Reject" sends a version
+// in review back to draft with a reason, even when lint fails (R39, ADR 0037).
+// An unknown block or version is a 404.
 
 const VERSION = /^[1-9]\d*$/;
 
@@ -49,38 +53,65 @@ export default async function ReviewPage({ params }: PageProps<"/blocks/[id]/rev
 
   return (
     <PageShell {...shell}>
-      <section aria-labelledby="review-summary" className="flex flex-col gap-3 rounded-card border border-line bg-card p-4">
-        <h2 id="review-summary" className="text-list-heading text-ink">
-          {`v${version} · ${status}`}
-        </h2>
-        <LintResult reasons={data.lint} />
-        {data.canApprove ? (
-          <ApproveDialog blockId={id} version={version} liveVersion={data.liveVersion} />
-        ) : data.status === "in_review" ? (
-          <p className="max-w-prose text-body text-ink-muted">Lint must pass before this can be approved.</p>
+      {data.compare !== null && data.block !== null ? (
+        <section aria-labelledby="review-diff" className="flex flex-col gap-3 rounded-card border border-line bg-card p-4">
+          <h2 id="review-diff" className="text-list-heading text-ink">
+            {`What changes from v${data.compare.against} to v${version}`}
+          </h2>
+          <FieldDiff
+            changes={data.compare.changes}
+            words={{ people: ctx.people, threads: data.threads, items: data.block.items }}
+          />
+        </section>
+      ) : null}
+
+      {/* The whole version in plain words; the JSON stays behind "Technical details". */}
+      <section aria-labelledby="review-sheet" className="flex flex-col gap-4 rounded-card border border-line bg-card p-4">
+        {data.compare === null ? (
+          <h2 id="review-sheet" className="sr-only">{`v${version} of this block`}</h2>
         ) : (
-          <p className="max-w-prose text-body text-ink-muted">
-            {`This version is ${status}. Only a version in review can be approved.`}
-          </p>
+          <h2 id="review-sheet" className="text-list-heading text-ink">{`The whole block as v${version}`}</h2>
+        )}
+        {data.block === null ? (
+          <>
+            <p className="max-w-prose text-body text-ink-muted">This version can&apos;t be read as a block, so only its JSON is shown.</p>
+            <TechnicalDetails json={data.json} open />
+          </>
+        ) : (
+          <>
+            <BlockSheet block={data.block} people={ctx.people} threads={data.threads} />
+            <TechnicalDetails json={data.json} />
+          </>
         )}
       </section>
 
-      {data.compare === null ? (
-        <section aria-labelledby="review-json" className="flex flex-col gap-3 rounded-card border border-line bg-card p-4">
-          <h2 id="review-json" className="text-list-heading text-ink">
-            {`v${version} as JSON`}
-          </h2>
-          <p className="max-w-prose text-body text-ink-muted">There is no earlier version to compare with, so here is the whole block.</p>
-          <pre className="overflow-x-auto rounded-card border border-line bg-page p-3 font-mono text-meta text-ink">{data.json}</pre>
-        </section>
-      ) : (
-        <section aria-labelledby="review-diff" className="flex flex-col gap-3 rounded-card border border-line bg-card p-4">
-          <h2 id="review-diff" className="text-list-heading text-ink">
-            {`Changes from v${data.compare.against} to v${version}`}
-          </h2>
-          <FieldDiff changes={data.compare.changes} />
-        </section>
-      )}
+      <div className="rounded-card border border-line bg-card p-4">
+        <SheetSection title="Checks" id="review-checks" as="h2">
+          <LintResult reasons={data.lint} />
+        </SheetSection>
+      </div>
+
+      {/* The decision sits last, bottom right, after everything it decides on. */}
+      <div className="flex justify-end">
+        {data.canApprove ? (
+          <ApproveDialog
+            blockId={id}
+            version={version}
+            liveVersion={data.liveVersion}
+            blockTitle={data.title ?? id}
+            before={<RejectDialog blockId={id} version={version} />}
+          />
+        ) : data.canReject ? (
+          <div className="flex flex-wrap items-center justify-end gap-x-4 gap-y-2">
+            <p className="max-w-prose text-right text-body text-ink-muted">Lint must pass before this can be approved.</p>
+            <RejectDialog blockId={id} version={version} />
+          </div>
+        ) : (
+          <p className="max-w-prose text-right text-body text-ink-muted">
+            {`This version is ${status}. Only a version in review can be approved.`}
+          </p>
+        )}
+      </div>
     </PageShell>
   );
 }

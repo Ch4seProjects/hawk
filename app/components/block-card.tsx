@@ -197,7 +197,7 @@ function Actions({ card }: { card: Card }) {
     <div className="flex flex-wrap items-center gap-2">
       {approve !== undefined ? (
         <Link href={`/blocks/${card.id}/review/${approve.version}`} className={primaryButton}>
-          {`Review and approve v${approve.version}`}
+          Review
         </Link>
       ) : null}
       {edit ? (

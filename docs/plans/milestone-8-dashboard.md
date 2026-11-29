@@ -14,7 +14,7 @@ Deadline context: submit by end of Sun 2026-11-29; demo Wed 2026-12-02
 
 ## 1. Rules in scope
 
-M8 adds no new engine rules. It shows the engine's results and gates the buttons. Rule-ID tests cover what the screen must get right; screen-only tests use area tags (`dashboard:`, `dev:`, `diff:`, ADR 0016).
+M8 shows the engine's results and gates the buttons. It planned no new engine rules; one was added during the user's UI review: R39, Reject sends a version back to draft (review page redesign; confirmed by the user on 2026-11-29; ADR 0037). Rule-ID tests cover what the screen must get right; screen-only tests use area tags (`dashboard:`, `dev:`, `diff:`, ADR 0016).
 
 | Rule / spec | Summary (with this milestone's decisions) | Test file | Module |
 |---|---|---|---|
@@ -28,6 +28,7 @@ M8 adds no new engine rules. It shows the engine's results and gates the buttons
 | R11 | Approve is offered to the manager only; the server action passes the viewer to `approveVersion`, which refuses anyone else | `tests/dashboard.test.ts`, `tests/actions.test.ts` | `lib/dashboard.ts`, `lib/actions.ts` |
 | R12 | Edit is offered to the coordinator only; saving calls `proposeVersion` (lint shown, not required) | `tests/dashboard.test.ts`, `tests/actions.test.ts` | `lib/dashboard.ts`, `lib/actions.ts` |
 | R13 | "vN waiting for approval" badge while the old version keeps running | `tests/dashboard.test.ts` | `lib/dashboard.ts` |
+| R39 (added in the UI review, ADR 0037) | The manager can send a version in review back to draft with a required reason (1–280 characters); lint not needed; nothing else changes; the coordinator sees the reason on the Drafts card and edit page | `tests/versions.test.ts`, `tests/schemas.block.test.ts`, `tests/actions.test.ts`, `tests/dashboard.test.ts`, `tests/page-data.test.ts`, `tests/diff.test.ts` | `lib/versions.ts`, `lib/schemas/block.ts`, `lib/actions.ts`, `lib/dashboard.ts`, `lib/diff.ts`, `app/page-data.ts` |
 | R9 | The H-002 draft shows all its lint reasons (moment 1) | `tests/dashboard.test.ts` | `lib/dashboard.ts` |
 | §10 dev panel | Run next check (clock → next slot, run), Skip (next slot + 30 min, no run), Run until (each slot up to a chosen time), Reset; `/api/dev/*` 404 unless `HAWK_DEMO=true` | `tests/dev.test.ts` | `lib/dev.ts`, `app/api/dev/*` |
 | Moments 1–7 | The dashboard view at each demo moment, from a replay of the week in a temp dir | `tests/dashboard.moments.test.ts` | `lib/dashboard.ts`, `lib/dev.ts` |
@@ -96,6 +97,7 @@ Spec updates (documentation agent): §7 (Block `title`; seed titles), §3 (cooki
 | `tests/dashboard.test.ts`, `tests/dashboard.moments.test.ts`, `tests/dev.test.ts`, `tests/actions.test.ts`, `tests/history-view.test.ts`, `tests/diff.test.ts` | Tests |
 | `.claude/skills/design-system/SKILL.md` | Direction filled in (palette, font, radius, icons) |
 | `docs/adr/0035-dashboard-roles-and-routes.md`, `docs/adr/0036-design-direction.md` | New ADRs |
+| `docs/adr/0037-reject-sends-a-version-back-to-draft.md`, `app/components/reject-dialog.tsx` | Added in the UI review: R39 and the Reject modal |
 
 Dependencies: **no npm packages.** Inter comes through `next/font/google` (part of `next`); Lucide icons are copied SVGs under ISC. Both approved by the user on 2026-11-28.
 
@@ -118,7 +120,7 @@ Each step: test-writer → test-runner (red, right reason) → code-writer → t
 
 **Change to batches E and F:** their logic is committed on its own first, as `feat(history): history timeline, thread view and diff`: `lib/history-view.ts`, `lib/diff.ts`, the helpers shared from `lib/dashboard.ts`, `tests/history-view.test.ts` and `tests/diff.test.ts`. The E and F pages follow in one commit, `feat(ui): history, thread, edit and review pages`. Decisions are in ADR 0035, "Decided during batches E and F logic".
 
-**After the ux review:** `fix(ui): ux review fixes for history, review, edit and cards` (fixes the user approved on 2026-11-29; ADR 0035 "Decided after the ux review"). At the check-in: `fix(blocks): reject whitespace-only titles` and `docs: confirm milestone 8 check-in decisions` (ADR 0035 "Milestone check-in"). During the user's UI review: `feat(ui): redesign the block card` and `feat(ui): notifications panel and simpler alert toasts` (ADR 0035 "Block card redesign", "Alerts redesign"); the plan's "Latest alerts" list became the Notifications panel.
+**After the ux review:** `fix(ui): ux review fixes for history, review, edit and cards` (fixes the user approved on 2026-11-29; ADR 0035 "Decided after the ux review"). At the check-in: `fix(blocks): reject whitespace-only titles` and `docs: confirm milestone 8 check-in decisions` (ADR 0035 "Milestone check-in"). During the user's UI review: `feat(ui): redesign the block card` and `feat(ui): notifications panel and simpler alert toasts` (ADR 0035 "Block card redesign", "Alerts redesign"); the plan's "Latest alerts" list became the Notifications panel. Then `feat(ui): plain-language review page` (ADR 0035 "Review page redesign", ADR 0037), one commit: rows 13 and 19's "Approve v2? v1 will stop." question and v1's JSON view became the general confirm modal and the review sheet; the decision moved to a bottom-right row with **Reject** and **Approve**; the card's button became "Review"; and R39 (Reject sends a version back to draft with a reason) was added with its `R39:` tests. Row 13's "one confirm modal" is now two: Approve and Reject.
 
 ## 5. Acceptance criteria
 

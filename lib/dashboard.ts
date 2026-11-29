@@ -1,16 +1,17 @@
 import { emptyItems } from "@/lib/apply";
 import { lintBlock, type LintReason } from "@/lib/lint";
 import { isLate, isStuck, quietDays } from "@/lib/schedule";
-import type {
-  Alert,
-  AlertType,
-  Block,
-  BlockStatus,
-  History,
-  ItemState,
-  Observation,
-  Person,
-  StopReason,
+import {
+  RejectionSchema,
+  type Alert,
+  type AlertType,
+  type Block,
+  type BlockStatus,
+  type History,
+  type ItemState,
+  type Observation,
+  type Person,
+  type StopReason,
 } from "@/lib/schemas";
 import { toSgtIso } from "@/lib/sgt";
 
@@ -103,7 +104,17 @@ export type Card = {
   };
 };
 
-export type Draft = { id: string; version: number; title: string | null; reasons: LintReason[] };
+/** R39: who sent a draft back (display name), when (+08:00) and why. */
+export type DraftRejection = { by: string; at: string; reason: string };
+
+export type Draft = {
+  id: string;
+  version: number;
+  title: string | null;
+  reasons: LintReason[];
+  /** R39: set when a manager sent this version back; null otherwise (or if the raw rejection is invalid). */
+  rejection: DraftRejection | null;
+};
 
 /** The value change behind a `value_changed` or `claim_without_proof` alert, for the Latest alerts layout. */
 export type AlertChange = {
@@ -368,18 +379,33 @@ const isObject = (value: unknown): value is Record<string, unknown> =>
 
 const FILE_NAME = /^(.+)\.v([1-9]\d*)\.json$/;
 
-/** A draft entry's id, version and title from its raw JSON, falling back to the file name. */
-function draftOf(entry: DashboardBlockEntry, ctx: { now: Date; people: Person[] }): Draft | undefined {
-  const raw = entry.raw;
-  if (!isObject(raw) || raw.status !== "draft") return undefined;
+/** An entry's id and version from its raw JSON, falling back to the file name (so a broken file still counts). */
+function entryKey(entry: DashboardBlockEntry): { id: string; version: number } {
+  const raw = isObject(entry.raw) ? entry.raw : {};
   const fromFile = FILE_NAME.exec(entry.file);
   const id = typeof raw.id === "string" && raw.id !== "" ? raw.id : (fromFile?.[1] ?? entry.file);
   const version =
     typeof raw.version === "number" && Number.isInteger(raw.version) && raw.version > 0
       ? raw.version
       : Number(fromFile?.[2] ?? 0);
+  return { id, version };
+}
+
+/** R39: a raw rejection that passes `RejectionSchema`, with the manager's name and the time as +08:00; else null. */
+export function rejectionOf(value: unknown, people: Person[]): DraftRejection | null {
+  const parsed = RejectionSchema.safeParse(value);
+  if (!parsed.success) return null;
+  const { by, at, reason } = parsed.data;
+  return { by: nameOf(people, by), at: sgt(at), reason };
+}
+
+/** A draft entry's id, version, title, lint reasons and rejection from its raw JSON (id and version per `entryKey`). */
+function draftOf(entry: DashboardBlockEntry, ctx: { now: Date; people: Person[] }): Draft | undefined {
+  const raw = entry.raw;
+  if (!isObject(raw) || raw.status !== "draft") return undefined;
+  const { id, version } = entryKey(entry);
   const title = typeof raw.title === "string" && raw.title !== "" ? raw.title : null;
-  return { id, version, title, reasons: lintBlock(raw, ctx) };
+  return { id, version, title, reasons: lintBlock(raw, ctx), rejection: rejectionOf(raw.rejection, ctx.people) };
 }
 
 const byIdThenVersion = (a: { id: string; version: number }, b: { id: string; version: number }): number =>
@@ -422,9 +448,12 @@ export function buildDashboard({ blocks, histories, people, now, viewerId, demo 
   }
 
   if (viewer.role === "coordinator") {
+    // R39: a draft is listed only while it is its block's highest version.
+    const latest = new Map<string, number>();
+    for (const { id, version } of blocks.map(entryKey)) latest.set(id, Math.max(latest.get(id) ?? 0, version));
     lists.drafts = blocks
       .map((entry) => draftOf(entry, { now, people }))
-      .filter((d): d is Draft => d !== undefined)
+      .filter((d): d is Draft => d !== undefined && d.version >= (latest.get(d.id) ?? 0))
       .sort(byIdThenVersion);
   }
 
