@@ -33,6 +33,8 @@ In PowerShell, set the variables first: `$env:HAWK_DEMO="true"; $env:HAWK_AI="mo
 The week runs on a simulated clock. Use the **dev panel** at the top of the dashboard (**Run next check**, **Skip next check**, **Run until…**, **Reset**) and the **Viewing as** switcher (Maya Tan, manager; Leo Cruz, coordinator). Each step below is one of the seven demo moments.
 
 1. **A vague block is rejected.** As Leo, the Drafts list shows H-002 ("keep an eye on the apps", no expiry, five sources) with all seven lint problems at once.
+
+   Then switch to Maya: H-001 v1 passes lint and waits in Needs attention. Open **Review**, read the block in plain words and **Approve** it; nothing runs until she does.
 2. **A forbidden source is flagged once.** Run the Mon 09:00 check: #leads-private (T-103) can't be read, so Hawk alerts "Source blocked" once and the check is `partial`. It never reads M04 in that thread.
 3. **A repeat is not news.** Mon 13:00 stores iPhone `in_review` (M02); Mon 17:00 reads the same status in other words (M03), records it as a duplicate and alerts nothing. Open the block's history to see both, with the AI's raw reading beside code's verdict.
 4. **A claim without proof stays a claim.** Tue 13:00: "Both apps are done!" (M06) has no link or login, so both items become `claimed`, never done, with a "claim without proof" alert.
@@ -135,7 +137,7 @@ The real replay matches **16 of 17** slots. The one difference is explained: the
 npm test                     # 1713 tests; each title starts with its rule ID, e.g. "R22: …"
 npm run typecheck && npm run lint
 npm run verify               # 17/17 slots match the answer key (mock AI)
-npm run check -- --at 2026-11-16T09:00:00+08:00    # one check at a simulated time
+npm run check -- --at 2026-11-16T09:00:00+08:00    # one check at a simulated time (runs live blocks only: approve H-001 first)
 docker compose run --rm app npm test               # the tests in the container
 ```
 
