@@ -348,8 +348,8 @@ lib/schemas/              zod schemas: common, chat, block, history, clock, answ
 app/                      dashboard page, history page, edit and review pages, thread viewer, actions.ts (Server Actions), action-types.ts, dashboard-data.ts, page-data.ts, api/dev/*
 app/components/           approve-dialog, block-card, block-form (edit form state and draft conversions), block-sheet (review sheet), block-words (plain-words helpers), dev-actions, draft-card, edit-form, field-diff, format, icons, latest-alerts (Notifications panel), lint-result, page-shell, reject-dialog, section, thread-link, timeline, ui, viewer-switcher
 scripts/                  reset, check, verify (CLI entry points, run with tsx)
-tests/                    <module>.test.ts; every test title starts with its rule ID, e.g. it("R22: …")
-docs/                     build-spec.md, answer-key.json, demo-script.md
+tests/                    <module>.test.ts; every test title starts with its rule ID or an area tag, e.g. it("R22: …"), it("dashboard: …")
+docs/                     build-spec.md, answer-key.json, demo-script.md, write-up.md
 docs/adr/                 template.md, 0001-…md (architecture decision records)
 docs/plans/               milestone-N-<slug>.md (one plan per milestone)
 ```
@@ -856,6 +856,8 @@ With `HAWK_AI=real` (M7, prompt v2) the replay gives 16/17. The one known real-A
 
 **Before the call:** `npm run reset`, dashboard + terminal side by side, `HAWK_AI=real` with mock ready, rehearsed once with a timer. Say upfront: "I'll hit all seven moments in timeline order."
 
+The click-by-click version, with what to say, target timings and the fallback, is [docs/demo-script.md](demo-script.md) (M9). A browser dry run with `HAWK_AI=real` on 2026-11-29 reached all seven moments; with the real AI, M07 gives no reading at all (the model ignores the instruction), where the stored readings show it rejected by R27 (M9, [plan](plans/milestone-9-readme-demo.md)).
+
 ### Part 0: Opening (about 1 min)
 One-sentence summary · architecture · what's real vs simulated.
 
@@ -937,8 +939,8 @@ docker compose run --rm app npm test
 
 ## 15. Deliverables
 
-- [ ] Repo with README that runs in one command (`docker compose up`) and explains the data, answer key, traps and "what's simulated"
-- [ ] Half-page write-up: what the AI does, what the code does, what I'd build next, one question for the manager
+- [x] Repo with README that runs in one command (`docker compose up`) and explains the data, answer key, traps and "what's simulated" ([README](../README.md), M9)
+- [x] Half-page write-up: what the AI does, what the code does, what I'd build next, one question for the manager ([write-up](write-up.md), M9)
 - [ ] Live demo Wed Dec 2, 2026: the seven moments, explained in English, then Q&A
 
 ---
@@ -964,7 +966,7 @@ All resolved on 2026-11-27 (Milestone 0).
 - [x] **When a missed check is recorded (M3).** Resolved in M3: the dashboard shows late live from slot + 15 min (strictly after); history records the miss once at the next run, so the Thu 13:00 miss is recorded at Thu 17:00 ([ADR 0028](adr/0028-schedule-and-clock.md)). ADR 0025's flags are now confirmed by the M3 answer-key cross-check.
 - [x] **Draft blocks on the dashboard (M8).** Whether and where `H-002` (status `draft`, fails lint) appears. Resolved in M8: a *Drafts* section, coordinator only, shows each `draft` version with its lint reasons; H-002 shows all seven (§11, [ADR 0035](adr/0035-dashboard-roles-and-routes.md)).
 - [x] **Approval gate (M8).** Approve only a version that lints clean **and** parses with the strict `BlockSchema` ([ADR 0023](adr/0023-strict-block-schema-lint-reads-raw.md)); lint checks rules, not every field. Resolved in M6, moved from M8 because verify needs it: `approveVersion` enforces the gate (R11, [ADR 0034](adr/0034-versions-approval-and-verify.md)).
-- [x] **Dry run before approval (M8, optional).** The brief's setup flow says "Block is checked: code: lint + dry run". A dry run runs the worker on a draft version against messages up to `now` with an empty history and shows what it *would* record and alert, saving nothing. Not in the brief's "What to build" list or the seven demo moments; build as a preview on the approve screen if time allows, otherwise name it in the write-up's "what I'd build next". Resolved in M8: **cut**; named in the write-up's "what I'd build next" (below; [ADR 0035](adr/0035-dashboard-roles-and-routes.md)).
+- [x] **Dry run before approval (M8, optional).** The brief's setup flow says "Block is checked: code: lint + dry run". A dry run runs the worker on a draft version against messages up to `now` with an empty history and shows what it *would* record and alert, saving nothing. Not in the brief's "What to build" list or the seven demo moments; build as a preview on the approve screen if time allows, otherwise name it in the write-up's "what I'd build next". Resolved in M8: **cut**; listed under "what I'd build next" (below; the write-up points to that list; [ADR 0035](adr/0035-dashboard-roles-and-routes.md)).
 - [x] **Duplicate sources (M4).** Resolved in M4: lint doesn't reject them; the reader reads each listed thread once, in first-listed order (R15, [ADR 0030](adr/0030-reader-and-blocked-sources.md)).
 - [x] **Check status when a source is blocked (M4/M5).** Resolved in M4: a check with any blocked source is `partial` and still counts as a check for R33; the answer key gains per-slot `check_status` (R17, [ADR 0030](adr/0030-reader-and-blocked-sources.md); ADR 0025 amended).
 - [x] **Block v2 seed file for verify (M6).** The Wed edit (drop T-103, add a lookalike to `not_counted`) as a seed file. The answer key records the edit and approval as events for now ([ADR 0025](adr/0025-answer-key-per-check-slot.md)). Resolved in M6: `data/seed/versions/H-001.v2.json`, not copied by reset; events without `at` use the slot time ([ADR 0034](adr/0034-versions-approval-and-verify.md)).
