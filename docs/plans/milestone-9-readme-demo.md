@@ -63,34 +63,35 @@ Order for the deadline: B and C first, then merge and tag; D and E may follow be
 ## 5. Acceptance criteria
 
 From spec §14:
-- [ ] One command runs it — proven by: a fresh clone in a scratch folder, `docker compose up`, `GET /` → 200
+- [x] One command runs it — proven by: a fresh clone in a scratch folder, `docker compose up`, `GET /` → 200
 - [ ] Demo fits 15 min — proven by: the user's timed rehearsal (recorded in §6)
 
 Also:
-- [ ] Every command in the README runs as written — proven by: running each one (§6)
-- [ ] The README covers each §12 "README must explain" item and §15's list — proven by: checklist in §6
-- [ ] The write-up has all four parts and is at most 350 words — proven by: word count
-- [ ] The dry run reaches all seven moments with the real AI — proven by: the rehearsal notes in §6
+- [x] Every command in the README runs as written — proven by: running each one (§6)
+- [x] The README covers each §12 "README must explain" item and §15's list — proven by: checklist in §6
+- [x] The write-up has all four parts and is at most 350 words — proven by: word count
+- [x] The dry run reaches all seven moments with the real AI — proven by: the rehearsal notes in §6
 
 Always:
-- [ ] `npm test`, `npm run typecheck`, `npm run lint`, `npm run verify` green
+- [x] `npm test`, `npm run typecheck`, `npm run lint`, `npm run verify` green
 - [ ] merge-reviewer: PASS
 
 ## 6. Verification (at close, before merge-reviewer)
 
 | Check | Command or action | Result |
 |---|---|---|
-| Unit tests | `npm test` | … |
-| Types | `npm run typecheck` | … |
-| Lint | `npm run lint` | … |
-| Answer key | `npm run verify` | … |
-| Fresh clone | clone to scratch, `docker compose up`, `GET /` | … |
-| README commands | each command run as written | … |
-| README coverage | §12 and §15 items | … |
-| Write-up | word count, four parts | … |
-| Dry run | browser, real AI, seven moments | … |
-| Timed rehearsal | the user | … |
+| Unit tests | `npm test` | 48 files, 1713 passed |
+| Types | `npm run typecheck` | clean |
+| Lint | `npm run lint` | clean |
+| Answer key | `npm run verify` | 17/17 (mock); 16/17 real, recorded in M7 |
+| Fresh clone | clone to scratch, `docker compose up`, `GET /` | 200, no `.env`: dashboard with Needs attention and the dev panel (2026-11-29) |
+| README commands | each command run as written | `npm run reset`, `npm run check -- --at …`, `npm run verify`, `npm test`, typecheck, lint, the dev server and `docker compose up` all ran. Found: `npm run check` after a reset runs nothing until H-001 is approved, and the tour lacked the approval step; both fixed (1027a43) |
+| README coverage | §12 and §15 items | why each field exists and what was left out (The data); the answer key; traps M02, M03, M04, M06, M07, M05 vs M08 with rules; what's simulated; one command |
+| Write-up | word count, four parts | 349 words; what the AI does, what the code does, what I'd build next, one question |
+| Dry run | browser, real AI, seven moments | all seven passed (2026-11-29). Corrections to the script: M08 is read at Fri 13:00, not 09:00; with the real AI M07 gives no reading (the model ignores it); the Run until control is a select plus a button |
+| Timed rehearsal | the user | pending, before Wed 2026-12-02 |
 
 ## 7. Open items
 
-- …
+- The user's timed rehearsal (the demo fits 15 min), before Wed 2026-12-02.
+- merge-reviewer, merge, push, tag `v1.0.0`.
