@@ -148,8 +148,8 @@ Always:
 | Lint | `npm run lint` | clean |
 | Answer key | `npm run verify` | 17/17 slots match the answer key |
 | Container | rebuild; `docker compose up` serves :3000 with Inter loaded; `docker compose run --rm app npm test` | `docker compose build` ok; `docker compose up` served `/` with 200 and its stylesheet sets `font-family: Inter`; in the container 45 files, 1465 tests passed |
-| Walk-through | moments 1–7 in the browser, as Maya and as Leo | Moved to `feat/m8-ui-review` (user's decision, 2026-11-29); recorded there before its merge |
-| Each acceptance criterion | its "proven by" check from §5 | All ticked in §5; the walk-through parts are on `feat/m8-ui-review` |
+| Walk-through | moments 1–7 in the browser, as Maya and as Leo | Done 2026-11-29 on `feat/m8-ui-review` (Chrome, 1366×900, mock AI, from Reset): all 7 moments as spec §13 says, plus Maya approving v1 and v2 (diff lists only the two Wednesday changes), Leo's Wednesday edit through the edit page's dev panel, the Tue 17:00 injection rejected by code, a proof link landing on `/threads/T-101#M11`, the Notifications panel at narrow width (500px, Chrome's minimum; no sideways scroll), and Reject with a reason shown on Leo's Drafts card. No console or server errors. A true 390px window was not available in this browser |
+| Each acceptance criterion | its "proven by" check from §5 | All ticked in §5; the walk-through parts passed on `feat/m8-ui-review` (row above) |
 
 ## 7. Open items
 
