@@ -16,7 +16,7 @@ export default async function HistoryPage({ params }: PageProps<"/blocks/[id]">)
   if (view === null) notFound();
 
   return (
-    <PageShell viewers={ctx.viewers} viewerId={ctx.viewer.id} now={ctx.now} title={view.title} meta={`${view.blockId} · history`}>
+    <PageShell viewers={ctx.viewers} viewerId={ctx.viewer.id} now={ctx.now} title={view.title} meta={`${view.blockId} · history`} fill>
       <Timeline entries={view.entries} />
     </PageShell>
   );

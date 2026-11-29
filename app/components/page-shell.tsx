@@ -16,8 +16,16 @@ export function PageShell({
   now,
   title,
   meta,
+  fill = false,
   children,
 }: {
+  /**
+   * From the `sm` breakpoint, the page is exactly the window's height and does not
+   * scroll; one child region scrolls inside instead (the History timeline, the
+   * review details, the thread's messages), ADR 0036. On a phone the whole page
+   * scrolls as usual.
+   */
+  fill?: boolean;
   viewers: ViewerOption[];
   viewerId: string;
   /** The simulated time from the clock. */
@@ -29,7 +37,8 @@ export function PageShell({
 }) {
   const nowIso = toSgtIso(now);
   return (
-    <>
+    // `sm:relative` with the overflow, so nothing absolutely positioned inside can stretch the page past the window.
+    <div className={fill ? "flex flex-1 flex-col sm:relative sm:h-dvh sm:flex-none sm:overflow-hidden" : "contents"}>
       <header className="border-b border-line bg-card">
         <div className="mx-auto flex w-full max-w-6xl flex-wrap items-center gap-x-6 gap-y-2 px-4 py-3 sm:px-6">
           <Link href="/" className="text-page-title text-ink">
@@ -46,7 +55,7 @@ export function PageShell({
         </div>
       </header>
 
-      <main className="mx-auto flex w-full max-w-6xl flex-col gap-6 px-4 py-6 sm:px-6">
+      <main className={`mx-auto flex w-full max-w-6xl flex-col gap-6 px-4 py-6 sm:px-6 ${fill ? "sm:min-h-0 sm:flex-1" : ""}`}>
         <div className="flex flex-col gap-2">
           <Link
             href="/"
@@ -60,7 +69,7 @@ export function PageShell({
         </div>
         {children}
       </main>
-    </>
+    </div>
   );
 }
 

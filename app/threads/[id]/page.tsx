@@ -8,7 +8,8 @@ import { VIEWER_COOKIE } from "@/lib/actions";
 
 // Thread viewer (spec §11, ADR 0035 §12): where proof links go. Messages up to
 // the simulated `now`; the linked one (e.g. `#M02`) is highlighted with CSS
-// `:target`, no JavaScript. A forbidden thread shows no messages at all (R16),
+// `:target`, no JavaScript. From `sm` up the page fits the window and only the
+// message list scrolls. A forbidden thread shows no messages at all (R16),
 // and a thread not in the chat says so (R17).
 
 export default async function ThreadPage({ params }: PageProps<"/threads/[id]">) {
@@ -40,13 +41,20 @@ export default async function ThreadPage({ params }: PageProps<"/threads/[id]">)
 
   const until = formatTime(toSgtIso(ctx.now));
   return (
-    <PageShell {...shell} title={view.name} meta={`${id} · messages up to ${until}`}>
+    <PageShell {...shell} title={view.name} meta={`${id} · messages up to ${until}`} fill>
       {view.messages.length === 0 ? (
         <p className="max-w-prose rounded-card border border-line bg-card p-4 text-body text-ink-muted">
           {`No messages in this thread by ${until}.`}
         </p>
       ) : (
-        <ol aria-label="Messages" className="flex flex-col divide-y divide-dashed divide-line rounded-card border border-line bg-card">
+        // From `sm` up only this list scrolls (the page stays still); `#M02` still scrolls the
+        // linked message into view inside it. `relative` keeps positioned children inside it;
+        // focusable so the keyboard can scroll it.
+        <ol
+          aria-label="Messages"
+          tabIndex={0}
+          className="relative flex flex-col divide-y divide-dashed divide-line rounded-card border border-line bg-card focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink sm:min-h-0 sm:overflow-y-auto"
+        >
           {view.messages.map((message) => (
             <li
               key={message.id}

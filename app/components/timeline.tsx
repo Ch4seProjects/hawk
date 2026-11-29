@@ -180,7 +180,7 @@ function Row({ entry }: { entry: TimelineEntry }) {
 
 export function Timeline({ entries }: { entries: TimelineEntry[] }) {
   return (
-    <section aria-labelledby="timeline" className="flex flex-col gap-3 rounded-well bg-well p-3 sm:p-4">
+    <section aria-labelledby="timeline" className="flex flex-col gap-3 rounded-well bg-well p-3 sm:min-h-0 sm:flex-1 sm:p-4">
       <h2 id="timeline" className="flex items-center gap-2 text-list-heading text-ink">
         Timeline
         <span className="font-normal text-ink-muted tabular-nums">
@@ -192,7 +192,13 @@ export function Timeline({ entries }: { entries: TimelineEntry[] }) {
       {entries.length === 0 ? (
         <p className="max-w-prose text-body text-ink-muted">No checks have run yet. Checks, readings and alerts show here as they happen.</p>
       ) : (
-        <ol className="flex flex-col divide-y divide-dashed divide-line rounded-card border border-line bg-card px-4">
+        // The one scrolling region from `sm` up (the page itself stays still); focusable so the keyboard can scroll it.
+        // `relative` so absolutely positioned children (sr-only labels) scroll inside it instead of stretching the page.
+        <ol
+          tabIndex={0}
+          aria-label="Timeline entries, newest first"
+          className="relative flex flex-col divide-y divide-dashed divide-line rounded-card border border-line bg-card px-4 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink sm:min-h-0 sm:overflow-y-auto"
+        >
           {entries.map((entry, index) => (
             <li key={`${entry.kind}-${entry.at}-${index}`} className="flex flex-col gap-1 py-3 sm:flex-row sm:gap-4">
               <When at={entry.at} version={entry.version} />

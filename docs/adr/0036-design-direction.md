@@ -46,6 +46,26 @@ Part of the card redesign in [ADR 0035](0035-dashboard-roles-and-routes.md). The
 - **Card title:** `--text-card-title` goes from 0.9375rem (15px) to 1.125rem (18px), line height 1.5rem (24px). The token is shared, so the Draft card title, the approve dialog question and the "Saved as vN" heading grow too.
 - **New colour token `--color-changed`: `#1F5FD1`.** The solid CHANGED badge on a card: white bold caps on this blue, which passes 4.5:1. It is one fixed colour for every change, deliberately not green, because a change can be bad news (e.g. "→ claimed").
 
+### Fixed-height pages, one scrolling region (confirmed by the user on 2026-11-29)
+
+In the same manual UI review the user chose how the pages scroll. From the `sm` breakpoint up, a page is exactly the window's height and the page itself never scrolls. One region inside it scrolls instead. Below `sm` (phones) the whole page scrolls as before, because a small scroll box inside a phone screen is awkward.
+
+- **Dashboard** (`app/page.tsx`): the header (wordmark, Viewing as, simulated time, the Notifications bell and, in demo mode, the dev panel) always stays in view. Only the region below it, "Block lists", scrolls. It is full width, so its scrollbar sits at the window's edge. The toasts and the Notifications popover are not affected.
+- **History page** (`app/blocks/[id]/page.tsx`, `app/components/timeline.tsx`): the timeline list scrolls inside the grey Timeline well, which fills the rest of the window.
+- **Review page** (`app/blocks/[id]/review/[version]/page.tsx`, manager view): one region scrolls. It holds "What changes" (when there is an earlier version), the review sheet and the Checks card. The Reject / Approve row, or the not-approvable text, sits below the region, so it is always visible. It does not use `position: sticky`.
+- **Thread viewer** (`app/threads/[id]/page.tsx`, a thread with messages): the message list scrolls. When short it keeps its natural height and does not stretch. A proof link such as `/threads/T-101#M02` still scrolls the linked message into view inside the list (checked in a browser).
+- These pages do not use the layout and scroll as a whole at every width: the edit page, the review page's "Only the manager can approve" notice, and the thread viewer's not-found and forbidden states. A thread with no messages by `now` uses it but has nothing to scroll.
+- **Mechanism:** `PageShell` (`app/components/page-shell.tsx`) gains an opt-in `fill` prop, used by History, review and thread. The dashboard has the same wrapper inline. The chain is `sm:h-dvh sm:overflow-hidden` on the wrapper, then `sm:min-h-0 sm:flex-1` on `main`, then the region with `sm:min-h-0 sm:overflow-y-auto`.
+- **`relative` on every scroll region and on the `fill` wrapper.** Without it, absolutely positioned descendants (the `sr-only` labels inside "Link to thread") took the page as their containing block. They stretched the document to 2157px in a 949px window, so the page scrolled anyway. With `relative` they scroll inside the region. This bug was found and fixed while reviewing the layout.
+- **Keyboard:** each scroll region is focusable (`tabIndex={0}`) with a visible focus outline, and labelled, so a keyboard user can scroll it. Labels: "Block lists" (`role="region"`), "Timeline entries, newest first", "v<N> details and checks" (`role="region"`), "Messages".
+
+**What this replaces.** Every page scrolled as a whole at every width, so the dashboard header and the review page's action row scrolled out of view.
+
+**Alternatives considered.**
+- *Sticky header and footer:* the user asked for always-visible actions without `position: sticky`.
+- *Whole-page scroll:* the old behaviour; the header and the decision row leave the screen.
+- *The same layout on phones:* a scroll box nested inside a small screen is hard to use, so phones keep whole-page scroll.
+
 ## Alternatives considered
 
 - **Untitled UI icons:** the user's first choice. Its licence forbids publishing the icons in repos or public code, and this repo is submitted, so the user chose Lucide.
@@ -55,7 +75,7 @@ Part of the card redesign in [ADR 0035](0035-dashboard-roles-and-routes.md). The
 
 ## Consequences
 
-- The design-system skill (`.claude/skills/design-system/SKILL.md`) is filled in with this direction in batch D, by the main session.
+- The design-system skill (`.claude/skills/design-system/SKILL.md`) is filled in with this direction in batch D, by the main session. The fixed-height layout above needs a layout rule there too, also added by the main session.
 - The ux-reviewer checks screens against this ADR; the contrast pairs above are the reference.
 - README (M9) states the Inter and Lucide licences.
 - Dark mode is out of scope for M8.

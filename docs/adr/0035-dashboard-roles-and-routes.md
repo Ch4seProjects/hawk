@@ -288,6 +288,7 @@ In the same manual UI review the user redesigned the review page, `/blocks/[id]/
    - Approvable (`canApprove`: in review and lint clean): **Reject** (secondary) and **Approve** (primary). Neither has an icon or a version number.
    - In review but lint fails (`canReject` only): "Lint must pass before this can be approved." and **Reject**.
    - Any other status: "This version is <status>. Only a version in review can be approved."
+   - *Amended by the fixed-height layout (2026-11-29, [ADR 0036](0036-design-direction.md)): from `sm` up the row sits below the one scrolling region, so it is always visible.*
 5. **Plain-words helpers:** `app/components/block-words.ts`, all pure: `personName`, `andList`, `sourceWords`, `stageNeeds`, `daysWords` (a run of 3 or more consecutive days reads "Mon–Fri"), `scheduleWords`, `dateWords` (a Singapore calendar date, ADR 0010), `alertWords`, `doneWhenWords`, `FIELD_WORDS`, `fieldWords`, `valueWords`.
 6. **Data:** `loadReviewPage` (`app/page-data.ts`) also returns `block` (the parsed version, or null), `threads` (the chat's threads, from `loadChat(seedDir)`) and `canReject` (raw status `in_review`; lint does not matter, R39).
 7. **Approve modal** (`app/components/approve-dialog.tsx`):

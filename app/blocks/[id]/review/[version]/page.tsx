@@ -52,47 +52,55 @@ export default async function ReviewPage({ params }: PageProps<"/blocks/[id]/rev
   }
 
   return (
-    <PageShell {...shell}>
-      {data.compare !== null && data.block !== null ? (
-        <section aria-labelledby="review-diff" className="flex flex-col gap-3 rounded-card border border-line bg-card p-4">
-          <h2 id="review-diff" className="text-list-heading text-ink">
-            {`What changes from v${data.compare.against} to v${version}`}
-          </h2>
-          <FieldDiff
-            changes={data.compare.changes}
-            words={{ people: ctx.people, threads: data.threads, items: data.block.items }}
-          />
+    <PageShell {...shell} fill>
+      {/* From `sm` up the page stays still: this region scrolls and the decision row below is always in view. */}
+      <div
+        role="region"
+        aria-label={`v${version} details and checks`}
+        tabIndex={0}
+        className="relative flex flex-col gap-6 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink sm:min-h-0 sm:flex-1 sm:overflow-y-auto"
+      >
+        {data.compare !== null && data.block !== null ? (
+          <section aria-labelledby="review-diff" className="flex flex-col gap-3 rounded-card border border-line bg-card p-4">
+            <h2 id="review-diff" className="text-list-heading text-ink">
+              {`What changes from v${data.compare.against} to v${version}`}
+            </h2>
+            <FieldDiff
+              changes={data.compare.changes}
+              words={{ people: ctx.people, threads: data.threads, items: data.block.items }}
+            />
+          </section>
+        ) : null}
+
+        {/* The whole version in plain words; the JSON stays behind "Technical details". */}
+        <section aria-labelledby="review-sheet" className="flex flex-col gap-4 rounded-card border border-line bg-card p-4">
+          {data.compare === null ? (
+            <h2 id="review-sheet" className="sr-only">{`v${version} of this block`}</h2>
+          ) : (
+            <h2 id="review-sheet" className="text-list-heading text-ink">{`The whole block as v${version}`}</h2>
+          )}
+          {data.block === null ? (
+            <>
+              <p className="max-w-prose text-body text-ink-muted">This version can&apos;t be read as a block, so only its JSON is shown.</p>
+              <TechnicalDetails json={data.json} open />
+            </>
+          ) : (
+            <>
+              <BlockSheet block={data.block} people={ctx.people} threads={data.threads} />
+              <TechnicalDetails json={data.json} />
+            </>
+          )}
         </section>
-      ) : null}
 
-      {/* The whole version in plain words; the JSON stays behind "Technical details". */}
-      <section aria-labelledby="review-sheet" className="flex flex-col gap-4 rounded-card border border-line bg-card p-4">
-        {data.compare === null ? (
-          <h2 id="review-sheet" className="sr-only">{`v${version} of this block`}</h2>
-        ) : (
-          <h2 id="review-sheet" className="text-list-heading text-ink">{`The whole block as v${version}`}</h2>
-        )}
-        {data.block === null ? (
-          <>
-            <p className="max-w-prose text-body text-ink-muted">This version can&apos;t be read as a block, so only its JSON is shown.</p>
-            <TechnicalDetails json={data.json} open />
-          </>
-        ) : (
-          <>
-            <BlockSheet block={data.block} people={ctx.people} threads={data.threads} />
-            <TechnicalDetails json={data.json} />
-          </>
-        )}
-      </section>
-
-      <div className="rounded-card border border-line bg-card p-4">
-        <SheetSection title="Checks" id="review-checks" as="h2">
-          <LintResult reasons={data.lint} />
-        </SheetSection>
+        <div className="rounded-card border border-line bg-card p-4">
+          <SheetSection title="Checks" id="review-checks" as="h2">
+            <LintResult reasons={data.lint} />
+          </SheetSection>
+        </div>
       </div>
 
       {/* The decision sits last, bottom right, after everything it decides on. */}
-      <div className="flex justify-end">
+      <div className="flex shrink-0 justify-end">
         {data.canApprove ? (
           <ApproveDialog
             blockId={id}
