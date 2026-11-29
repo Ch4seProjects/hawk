@@ -25,7 +25,7 @@ export function usageLine(reader: MessageReader): string | null {
 }
 
 export type SelectReaderOptions = {
-  /** The system prompt file; defaults to `prompts/reader.v1.md` under the working directory. */
+  /** The system prompt file; defaults to `prompts/reader.v2.md` under the working directory. */
   promptFile?: string;
 };
 
@@ -47,7 +47,7 @@ export function selectReader(
     throw new Error("HAWK_AI=real needs ANTHROPIC_API_KEY (set it in .env, never commit it)");
   }
   const model = env.HAWK_LLM_MODEL !== undefined && env.HAWK_LLM_MODEL !== "" ? env.HAWK_LLM_MODEL : DEFAULT_MODEL;
-  const promptFile = options.promptFile ?? path.resolve(process.cwd(), "prompts/reader.v1.md");
+  const promptFile = options.promptFile ?? path.resolve(process.cwd(), "prompts/reader.v2.md");
   const prompt = fs.readFileSync(promptFile, "utf8");
   const client = new Anthropic({ apiKey, ...REAL_CLIENT_OPTIONS });
   return new LlmReader({ client, model, prompt });
