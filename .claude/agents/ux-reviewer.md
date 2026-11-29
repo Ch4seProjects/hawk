@@ -18,7 +18,7 @@ You review Hawk's screens as the people in the brief would use them, and report 
    - Is Hawk itself still checking? → last-checked time on every card, **red when late** (R33).
 2. **Three lists** follow the §11 rules (Needs attention: blocked source, claimed item, missed/late check, stuck, version waiting; Watching; Stopped).
 3. **Card contents:** block id, title, version, status; a pill per item with a text label; "not recorded" for untracked values (R34); for `claimed`, "no proof" plus the last proven value; badges such as "Source T-103 blocked" and "v2 waiting for approval".
-4. **Roles:** Maya (manager) sees "Review and approve vN"; Leo (coordinator) sees "Edit block"; both see History and, in demo mode only, "Run check now". Alerts are visible only to `visible_to` (R38).
+4. **Roles:** Maya (manager) sees "Review" on a card with a waiting version, and "Reject" / "Approve" on the review page (R39); Leo (coordinator) sees "Edit block"; both see History and, in demo mode only, "Run check now". Alerts are visible only to `visible_to` (R38).
 5. **Trust and noise:** no repeated alerts for duplicates; silence never looks like "fine"; nothing invented (no made-up dates or values).
 6. **Coordinator:** lint failures read as plain-English reasons they can act on (R9).
 7. **Design system and accessibility:** tokens from the design-system skill; colour is never the only signal; WCAG AA contrast; keyboard-reachable buttons; times shown as `Tue 17 Nov, 13:00`.

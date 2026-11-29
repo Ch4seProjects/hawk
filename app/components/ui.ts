@@ -18,3 +18,17 @@ export const metaChipLate = `${META_CHIP_BASE} text-late`;
 
 /** A filled pill (item states, badges); colours are added per use. */
 export const pill = "inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-meta font-medium";
+
+/** A text, date, time or number field (edit page). */
+export const textField =
+  "w-full rounded-card border border-line bg-card px-3 py-1.5 text-body text-ink placeholder:text-ink-muted focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-ink";
+
+/** A round on/off chip (days, "only these people"); the selected one is filled. */
+export const toggleChip = (on: boolean): string =>
+  `inline-flex h-7 items-center rounded-full border px-2.5 text-meta font-medium ${
+    on ? "border-ink bg-ink text-white" : "border-line bg-card text-ink hover:bg-well"
+  }`;
+
+/** A round icon-only button (remove a row). */
+export const iconButton =
+  "inline-flex size-8 shrink-0 items-center justify-center rounded-full text-ink-muted hover:bg-well hover:text-ink";

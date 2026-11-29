@@ -189,6 +189,24 @@ describe("dashboard at the demo moments", () => {
     expect(item(card, "android")).toMatchObject({ value: "claimed", noProof: true, lastProven: "link_only" });
   });
 
+  // Alerts redesign (2026-11-29): each alert carries its block title; a value change or claim carries its change.
+  it("dashboard: Tue 13:00, every alert has the block title, and each change or claim alert has its change", async () => {
+    const view = dashboardAt(await replayTo(TUE_13), TUE_13);
+    expect(view.alerts.map((a) => a.title)).toEqual(Array(5).fill(TITLE));
+    expect(
+      view.alerts.map((a) =>
+        a.change === undefined ? [a.type] : [a.type, a.change.label, a.change.from, a.change.to, a.change.link],
+      ),
+    ).toEqual([
+      ["claim_without_proof", "iPhone app", "in_review", "claimed", "/threads/T-101#M06"],
+      ["claim_without_proof", "Android app", "link_only", "claimed", "/threads/T-101#M06"],
+      ["value_changed", "Android app", "not recorded", "link_only", "/threads/T-102#M05"],
+      ["value_changed", "iPhone app", "not recorded", "in_review", "/threads/T-101#M02"],
+      ["source_blocked"],
+    ]);
+    expect(view.alerts[0]!.change).toMatchObject({ quote: "Both apps are done!", author: "Kim Lee" });
+  });
+
   it("dashboard: Wed 09:00 after the edit, the card is still v1 with a \"v2 waiting\" badge and Maya may approve v2", async () => {
     const stateDir = await replayTo(WED_09, { withEvents: true });
     const maya = dashboardAt(stateDir, WED_09, "u_maya");

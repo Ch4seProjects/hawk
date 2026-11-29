@@ -1,5 +1,7 @@
 import {
+  alertChange,
   alertVersion,
+  type AlertChange,
   cardVersion,
   findViewer,
   nameOf,
@@ -33,7 +35,15 @@ export type TimelineEntry =
       reason?: string;
       storedValue: string | null;
     }
-  | { kind: "alert"; at: string; version: number | null; type: AlertType; text: string }
+  | {
+      kind: "alert";
+      at: string;
+      version: number | null;
+      type: AlertType;
+      text: string;
+      /** The value change behind a value-changed or claim alert, as on the Notifications panel. */
+      change?: AlertChange;
+    }
   | {
       kind: "missed";
       /** The slot that did not run. */
@@ -59,7 +69,7 @@ export type HistoryViewInput = {
 
 const sgt = (iso: string): string => toSgtIso(new Date(iso));
 
-/** Same-instant order: check, observation, alert, missed. */
+/** Same-instant order as it happened: check, observation, alert, missed (the timeline shows it reversed). */
 const KIND_RANK: Record<TimelineEntry["kind"], number> = { check: 0, observation: 1, alert: 2, missed: 3 };
 
 /** The version the page shows: the card version (as on the dashboard), else the highest parsed one. */
@@ -72,9 +82,9 @@ function shownBlock(blocks: DashboardBlockEntry[], blockId: string): Block | und
 }
 
 /**
- * One block's timeline for `viewerId`, oldest first (spec §11 History page).
- * Ties at one instant go check, observation, alert, missed; within one kind,
- * history order. R38: alerts are left out unless the viewer is in the shown
+ * One block's timeline for `viewerId`, newest first (spec §11 History page).
+ * Ties at one instant go missed, alert, observation, check; within one kind,
+ * the later history entry first. R38: alerts are left out unless the viewer is in the shown
  * version's `visible_to`. Throws for an unknown viewer or a block id with no
  * parsed block entry. Pure.
  */
@@ -110,15 +120,17 @@ export function buildHistoryView({ blockId, blocks, history, people, viewerId }:
   });
 
   const alerts = seesAlerts(block, viewer.id)
-    ? history.alerts.map(
-        (a): TimelineEntry => ({
+    ? history.alerts.map((a): TimelineEntry => {
+        const entry: TimelineEntry = {
           kind: "alert",
           at: sgt(a.at),
           version: alertVersion(a, history),
           type: a.type,
           text: a.text,
-        }),
-      )
+        };
+        const change = alertChange(a, block, history, people);
+        return change === undefined ? entry : { ...entry, change };
+      })
     : [];
 
   const missed = history.missed_checks.map((m): TimelineEntry => {
@@ -127,13 +139,15 @@ export function buildHistoryView({ blockId, blocks, history, people, viewerId }:
     return detectedBy === undefined ? entry : { ...entry, version: detectedBy.block_version };
   });
 
+  // Newest first: the exact reverse of the oldest-first order, so at one instant the
+  // latest thing that happened (missed, alert, observation, check) is on top.
   const entries = [...checks, ...observations, ...alerts, ...missed]
     .map((entry, index) => ({ entry, index }))
     .sort(
       (a, b) =>
-        Date.parse(a.entry.at) - Date.parse(b.entry.at) ||
-        KIND_RANK[a.entry.kind] - KIND_RANK[b.entry.kind] ||
-        a.index - b.index,
+        Date.parse(b.entry.at) - Date.parse(a.entry.at) ||
+        KIND_RANK[b.entry.kind] - KIND_RANK[a.entry.kind] ||
+        b.index - a.index,
     )
     .map(({ entry }) => entry);
 

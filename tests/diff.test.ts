@@ -139,6 +139,31 @@ describe("diffBlocks", () => {
     ]);
   });
 
+  // R39 (user-approved 2026-11-29): `rejection` is a lifecycle field like
+  // status and approval, so the review page never lists it as a change.
+  it("R39: two blocks that differ only in rejection give no changes", () => {
+    // Guard: the field must exist on the schema, or this test proves nothing.
+    expect(Object.keys(BlockSchema.shape)).toContain("rejection");
+    const older = v1();
+    const newer = {
+      ...older,
+      status: "draft",
+      rejection: { by: "u_maya", at: "2026-11-18T10:30:00+08:00", reason: "Please keep T-103." },
+    } as Block;
+    expect(diffBlocks(older, newer)).toEqual([]);
+    expect(diffBlocks(newer, older)).toEqual([]);
+  });
+
+  it("R39: a rejected v2 against live v1 still lists only the real field changes", () => {
+    const live: Block = { ...v1(), status: "live", approved_by: "u_maya", approved_at: "2026-11-16T08:00:00+08:00" };
+    const rejected = {
+      ...v2(),
+      status: "draft",
+      rejection: { by: "u_maya", at: "2026-11-18T10:30:00+08:00", reason: "Please keep T-103." },
+    } as Block;
+    expect(diffBlocks(live, rejected).map((c) => c.field)).toEqual(["not_counted", "sources"]);
+  });
+
   it("diff: does not change either block", () => {
     const older = v1();
     const newer = v2();

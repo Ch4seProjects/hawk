@@ -20,7 +20,7 @@ export type DevActionState = {
 
 export const INITIAL_DEV_STATE: DevActionState = { seq: 0, alerts: [], error: null, source: null };
 
-/** What the edit and approve actions return (approve redirects to `/` on success instead). */
+/** What the edit, approve and send-back actions return (approve and send back redirect to `/` on success instead). */
 export type ActionResult = {
   ok: boolean;
   error?: string;

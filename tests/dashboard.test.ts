@@ -565,6 +565,20 @@ describe("buildDashboard card", () => {
       expect(item.lastProven).toBeUndefined();
     }
   });
+
+  // Card redesign (2026-11-29): a claimed item's row links to the claim's message. It is still not proof (R26).
+  it("dashboard: a claimed item links to the message that made the claim (both items → M06 at Tue 13:00)", () => {
+    const view = build({ blocks: [entry(liveBlock())], histories: { "H-001": claimedHistory([check(TUE_13)]) }, now: TUE_13 });
+    const card = cardOf(view);
+    expect(itemOf(card, "iphone")).toMatchObject({ noProof: true, claimLink: "/threads/T-101#M06" });
+    expect(itemOf(card, "android")).toMatchObject({ noProof: true, claimLink: "/threads/T-101#M06" });
+    expect(itemOf(card, "iphone").proof).toBeUndefined();
+  });
+
+  it("dashboard: an item that is not claimed has no claim link", () => {
+    const view = build({ blocks: [entry(liveBlock())], histories: { "H-001": quietHistory([check(TUE_09)]) }, now: TUE_09 });
+    for (const item of cardOf(view).items) expect(item.claimLink).toBeUndefined();
+  });
 });
 
 // --- R33 last checked --------------------------------------------------------
@@ -834,7 +848,7 @@ describe("buildDashboard drafts (R9)", () => {
     expect(reasons).toHaveLength(7);
 
     const view = build({ blocks: entriesOf(stateDir), now: SIM_START, viewerId: "u_leo" });
-    expect(view.lists.drafts).toEqual([{ id: "H-002", version: 1, title: "Apps follow-up", reasons }]);
+    expect(view.lists.drafts).toEqual([{ id: "H-002", version: 1, title: "Apps follow-up", reasons, rejection: null }]);
   });
 
   it("R9: Maya sees no drafts", () => {
@@ -846,7 +860,110 @@ describe("buildDashboard drafts (R9)", () => {
   it("R9: a draft that parses is listed too, with no reasons when it lints clean", () => {
     const draft = liveBlock({ id: "H-004", title: "Clean draft", status: "draft", approved_by: null, approved_at: null });
     const view = build({ blocks: [entry(draft)], now: SIM_START, viewerId: "u_leo" });
-    expect(view.lists.drafts).toEqual([{ id: "H-004", version: 1, title: "Clean draft", reasons: [] }]);
+    expect(view.lists.drafts).toEqual([{ id: "H-004", version: 1, title: "Clean draft", reasons: [], rejection: null }]);
     expect(allCards(view)).toEqual([]);
+  });
+});
+
+// --- Drafts and cards after a rejection: R39 ---------------------------------
+//
+// User-approved 2026-11-29: the manager sends a version in review back to
+// draft with a reason. `Draft.rejection` is `{ by: <display name>, at: <+08:00>,
+// reason }`, or null when the raw draft has no valid rejection object. The
+// coordinator's Drafts list shows a draft only while no higher version of the
+// same block id exists among the block entries. A rejected draft is not
+// waiting, so the manager gets no waiting badge and no approve action.
+
+describe("buildDashboard after a rejection (R39)", () => {
+  const REJECTED_AT = "2026-11-18T10:30:00+08:00";
+  const REASON = "Please keep T-103 in the sources until Raj confirms access.";
+
+  /** The raw JSON of the Wednesday v2 after Maya sent it back (or with `rejection` replaced). */
+  const rejectedV2Raw = (version = 2, rejection: unknown = { by: "u_maya", at: REJECTED_AT, reason: REASON }) => ({
+    ...structuredClone(waitingV2({ version })),
+    status: "draft",
+    rejection,
+  });
+
+  /** A block entry from raw JSON: parsed with BlockSchema when it passes, else null (as `readBlocks`). */
+  const rawEntry = (raw: Record<string, unknown>): DashboardBlockEntry => {
+    const parsed = BlockSchema.safeParse(raw);
+    return { file: `${String(raw.id)}.v${String(raw.version)}.json`, block: parsed.success ? parsed.data : null, raw };
+  };
+
+  /** The seed's H-002 v1 draft as the page reads it (fails BlockSchema, no rejection). */
+  const h002Entry = (): DashboardBlockEntry => {
+    const raw: unknown = JSON.parse(fs.readFileSync(path.join(SEED_DIR, "blocks", "H-002.v1.json"), "utf8"));
+    return { file: "H-002.v1.json", block: null, raw };
+  };
+
+  const viewWith = (blocks: DashboardBlockEntry[], viewerId: string) =>
+    build({ blocks, histories: { "H-001": quietHistory([check(WED_09)]) }, now: "2026-11-18T11:00:00+08:00", viewerId });
+
+  it("R39: Leo sees the rejected v2 in Drafts with who sent it back (by name), when (+08:00) and the reason", () => {
+    const view = viewWith([entry(liveBlock()), rawEntry(rejectedV2Raw())], "u_leo");
+    const drafts = view.lists.drafts.filter((d) => d.id === "H-001");
+    expect(drafts).toHaveLength(1);
+    expect(drafts[0]).toMatchObject({ id: "H-001", version: 2, title: "Mobile apps test readiness" });
+    expect(drafts[0]!.rejection).toEqual({ by: "Maya Tan", at: REJECTED_AT, reason: REASON });
+  });
+
+  it("R39: Leo sees both the rejected H-001 v2 and H-002's seed draft, by id; H-002's rejection is null", () => {
+    const view = viewWith([entry(liveBlock()), rawEntry(rejectedV2Raw()), h002Entry()], "u_leo");
+    expect(view.lists.drafts.map((d) => [d.id, d.version])).toEqual([
+      ["H-001", 2],
+      ["H-002", 1],
+    ]);
+    expect(view.lists.drafts.find((d) => d.id === "H-002")!.rejection).toBeNull();
+  });
+
+  it("R39: on the reset seed, Leo's only draft is H-002 v1 with rejection null", () => {
+    const view = build({ blocks: entriesOf(resetSeed()), now: SIM_START, viewerId: "u_leo" });
+    expect(view.lists.drafts.map((d) => [d.id, d.version, d.rejection])).toEqual([["H-002", 1, null]]);
+  });
+
+  it.each([
+    ["a string", "Please keep T-103."],
+    ["an object with no reason", { by: "u_maya", at: REJECTED_AT }],
+    ["null", null],
+  ])("R39: a draft whose rejection is %s has rejection null", (_label, rejection) => {
+    const view = viewWith([entry(liveBlock()), rawEntry(rejectedV2Raw(2, rejection))], "u_leo");
+    const draft = view.lists.drafts.find((d) => d.id === "H-001");
+    expect(draft).toBeDefined();
+    expect(draft!.rejection).toBeNull();
+  });
+
+  it("R39: the rejected v2 leaves Drafts once v3 is saved; H-002's lone v1 draft is still listed", () => {
+    const view = viewWith(
+      [entry(liveBlock()), rawEntry(rejectedV2Raw()), entry(waitingV2({ version: 3 })), h002Entry()],
+      "u_leo",
+    );
+    expect(view.lists.drafts.map((d) => [d.id, d.version])).toEqual([["H-002", 1]]);
+  });
+
+  it("R39: when v3 was sent back too, only v3 is listed in Drafts, with its own rejection", () => {
+    const v3Rejection = { by: "u_maya", at: "2026-11-18T15:00:00+08:00", reason: "Still missing the Android login." };
+    const view = viewWith(
+      [entry(liveBlock()), rawEntry(rejectedV2Raw()), rawEntry(rejectedV2Raw(3, v3Rejection))],
+      "u_leo",
+    );
+    const drafts = view.lists.drafts.filter((d) => d.id === "H-001");
+    expect(drafts.map((d) => d.version)).toEqual([3]);
+    expect(drafts[0]!.rejection).toEqual({ by: "Maya Tan", at: "2026-11-18T15:00:00+08:00", reason: "Still missing the Android login." });
+  });
+
+  it("R39: for Maya, with v1 live and v2 sent back, the H-001 card is v1 with no waiting badge and no approve", () => {
+    const view = viewWith([entry(liveBlock()), rawEntry(rejectedV2Raw())], "u_maya");
+    const card = cardOf(view);
+    expect(card.version).toBe(1);
+    expect(card.status).toBe("live");
+    expect(card.badges.some((b) => b.kind === "waiting")).toBe(false);
+    expect(card.actions.approve).toBeUndefined();
+    expect(view.lists.drafts).toEqual([]);
+  });
+
+  it("R39: for Leo, the rejected v2 never makes a second card; the one H-001 card is built from live v1", () => {
+    const view = viewWith([entry(liveBlock()), rawEntry(rejectedV2Raw())], "u_leo");
+    expect(allCards(view).map((c) => [c.id, c.version])).toEqual([["H-001", 1]]);
   });
 });

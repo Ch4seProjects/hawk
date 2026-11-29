@@ -2,7 +2,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
 import { INVALID_AI_OUTPUT } from "@/lib/schemas";
-import { checkStatusText, codeParts, reasonText } from "@/app/components/format";
+import { checkStatusText, codeParts, reasonText, titleCase } from "@/app/components/format";
 
 // Milestone 8 ux-review fixes (spec §11 History; §8 R9; ADR 0035): plain words
 // on the History page and in lint results. `app/components/format.ts` gains
@@ -115,5 +115,26 @@ describe("codeParts", () => {
       { code: false, text: " must be " },
       { code: true, text: "YYYY-MM-DD" },
     ]);
+  });
+});
+
+// Card redesign (2026-11-29): card titles show in title case. Display only; the stored title is unchanged.
+describe("titleCase", () => {
+  it.each([
+    ["Mobile apps test readiness", "Mobile Apps Test Readiness"],
+    ["Apps follow-up", "Apps Follow-Up"],
+    ["Untitled draft", "Untitled Draft"],
+    ["state of the apps", "State of the Apps"],
+    ["the apps to test for", "The Apps to Test For"],
+  ])("dashboard: titleCase(%j) is %j", (input, expected) => {
+    expect(titleCase(input)).toBe(expected);
+  });
+
+  it("dashboard: titleCase leaves words with inner capitals as written (iOS, QA, T-101)", () => {
+    expect(titleCase("iOS and QA check on T-101")).toBe("iOS and QA Check on T-101");
+  });
+
+  it("dashboard: titleCase keeps the spacing as written", () => {
+    expect(titleCase(" Apps  follow-up ")).toBe(" Apps  Follow-Up ");
   });
 });

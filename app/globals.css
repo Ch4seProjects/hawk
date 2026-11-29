@@ -5,6 +5,14 @@
  * utilities (bg-…, text-…, border-…, rounded-…); no hex values anywhere else.
  * Colour is never the only signal: every pill, badge and late mark also says it in words.
  */
+/*
+ * Fixed-height pages (ADR 0036): only when the window is at least 640px wide AND
+ * 576px tall. A phone, a short or sideways window, or 200% zoom falls back to a
+ * normal scrolling page, so the one scrolling region never shrinks to a sliver
+ * (WCAG 1.4.10 reflow; ux review 2026-11-29).
+ */
+@custom-variant tall (@media (min-width: 40rem) and (min-height: 36rem));
+
 @theme {
   /* Surfaces and text */
   --color-page: #f9f9f9;
@@ -44,6 +52,9 @@
 
   /* Reference accents: dots, bars and fills only, never text */
   --color-accent-blue: #418cff;
+  /* The CHANGED badge on a card: one fixed blue, the darker partner of the
+     "Value changed" alert accent; white text on it passes 4.5:1. */
+  --color-changed: #1f5fd1;
   --color-accent-violet: #5432ee;
   --color-accent-teal: #69d7d8;
   --color-accent-magenta: #ea5dee;
@@ -56,8 +67,8 @@
   --text-meta--line-height: 1rem;
   --text-body: 0.875rem;
   --text-body--line-height: 1.25rem;
-  --text-card-title: 0.9375rem;
-  --text-card-title--line-height: 1.25rem;
+  --text-card-title: 1.125rem;
+  --text-card-title--line-height: 1.5rem;
   --text-card-title--font-weight: 600;
   --text-list-heading: 0.8125rem;
   --text-list-heading--line-height: 1.125rem;

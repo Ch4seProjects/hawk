@@ -7,7 +7,7 @@ import { ViewerSwitcher } from "@/app/components/viewer-switcher";
 import { toSgtIso } from "@/lib/sgt";
 
 // The frame of every page but the dashboard (spec §11): the same header as the
-// dashboard (wordmark, "Viewing as", simulated time) without the dev panel,
+// dashboard (wordmark, "Viewing as", simulated time), plus the page's own dev panel row when it passes `devPanel` (only the edit page does),
 // then a "Back to dashboard" link, the page title and its meta line.
 
 export function PageShell({
@@ -16,8 +16,19 @@ export function PageShell({
   now,
   title,
   meta,
+  fill = false,
+  devPanel,
   children,
 }: {
+  /** Demo tools for this page only (e.g. the edit page's "Load Wednesday edit"), shown as the header's dev panel row; omit for none. */
+  devPanel?: ReactNode;
+  /**
+   * When the window is wide and tall enough (the `tall` variant), the page is exactly the window's height and does not
+   * scroll; one child region scrolls inside instead (the History timeline, the
+   * review details, the thread's messages), ADR 0036. Otherwise (a phone, a short
+   * window, 200% zoom) the whole page scrolls as usual.
+   */
+  fill?: boolean;
   viewers: ViewerOption[];
   viewerId: string;
   /** The simulated time from the clock. */
@@ -29,7 +40,8 @@ export function PageShell({
 }) {
   const nowIso = toSgtIso(now);
   return (
-    <>
+    // `tall:relative` with the overflow, so nothing absolutely positioned inside can stretch the page past the window.
+    <div className={fill ? "flex flex-1 flex-col tall:relative tall:h-dvh tall:flex-none tall:overflow-hidden" : "contents"}>
       <header className="border-b border-line bg-card">
         <div className="mx-auto flex w-full max-w-6xl flex-wrap items-center gap-x-6 gap-y-2 px-4 py-3 sm:px-6">
           <Link href="/" className="text-page-title text-ink">
@@ -44,9 +56,10 @@ export function PageShell({
             </time>
           </p>
         </div>
+        {devPanel === undefined ? null : <DevPanelRow>{devPanel}</DevPanelRow>}
       </header>
 
-      <main className="mx-auto flex w-full max-w-6xl flex-col gap-6 px-4 py-6 sm:px-6">
+      <main className={`mx-auto flex w-full max-w-6xl flex-col gap-6 px-4 py-6 sm:px-6 ${fill ? "tall:min-h-0 tall:flex-1" : ""}`}>
         <div className="flex flex-col gap-2">
           <Link
             href="/"
@@ -60,9 +73,24 @@ export function PageShell({
         </div>
         {children}
       </main>
-    </>
+    </div>
   );
 }
+
+/**
+ * The dev panel row under a header (demo only): a quiet toolbar with the
+ * "Dev panel" label, holding only the tools the current page uses (ADR 0035).
+ */
+export function DevPanelRow({ children }: { children: ReactNode }) {
+  return (
+    <div className="border-t border-line">
+      <div className="mx-auto flex w-full max-w-6xl flex-wrap items-center gap-2 px-4 py-2 sm:px-6">{children}</div>
+    </div>
+  );
+}
+
+/** The "Dev panel" label at the start of a dev panel row. */
+export const DevPanelLabel = () => <span className="text-meta font-medium text-ink-muted">Dev panel</span>;
 
 /** A short "only the X can do this" message in place of a page's form (spec §3; hidden, not disabled). */
 export function RoleNotice({ children }: { children: ReactNode }) {

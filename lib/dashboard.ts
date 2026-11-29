@@ -1,16 +1,17 @@
 import { emptyItems } from "@/lib/apply";
 import { lintBlock, type LintReason } from "@/lib/lint";
 import { isLate, isStuck, quietDays } from "@/lib/schedule";
-import type {
-  Alert,
-  AlertType,
-  Block,
-  BlockStatus,
-  History,
-  ItemState,
-  Observation,
-  Person,
-  StopReason,
+import {
+  RejectionSchema,
+  type Alert,
+  type AlertType,
+  type Block,
+  type BlockStatus,
+  type History,
+  type ItemState,
+  type Observation,
+  type Person,
+  type StopReason,
 } from "@/lib/schemas";
 import { toSgtIso } from "@/lib/sgt";
 
@@ -62,6 +63,8 @@ export type CardItem = {
   noProof?: true;
   /** For `claimed` only: the latest stored value that wasn't `claimed`, displayed. */
   lastProven?: string;
+  /** For `claimed` only: the link to the message that made the claim. It is not proof (R26). */
+  claimLink?: string;
 };
 
 export type WhatChanged = {
@@ -101,15 +104,42 @@ export type Card = {
   };
 };
 
-export type Draft = { id: string; version: number; title: string | null; reasons: LintReason[] };
+/** R39: who sent a draft back (display name), when (+08:00) and why. */
+export type DraftRejection = { by: string; at: string; reason: string };
+
+export type Draft = {
+  id: string;
+  version: number;
+  title: string | null;
+  reasons: LintReason[];
+  /** R39: set when a manager sent this version back; null otherwise (or if the raw rejection is invalid). */
+  rejection: DraftRejection | null;
+};
+
+/** The value change behind a `value_changed` or `claim_without_proof` alert, for the Latest alerts layout. */
+export type AlertChange = {
+  item: string;
+  label: string;
+  /** Displayed values: `not_recorded` → "not recorded" (R34). */
+  from: string;
+  to: string;
+  quote: string;
+  author: string;
+  at: string;
+  link: string;
+};
 
 export type DashboardAlert = {
   at: string;
   blockId: string;
+  /** The card's block title. */
+  title: string;
   /** The block version that raised it; null only if it can't be derived. */
   version: number | null;
   type: AlertType;
   text: string;
+  /** Present for a value change or claim when its observation is found in history. */
+  change?: AlertChange;
 };
 
 export type DashboardView = {
@@ -168,6 +198,43 @@ function whatChanged(block: Block, history: History, people: Person[]): WhatChan
   return latest;
 }
 
+/**
+ * The change behind a value-change or claim alert: the storing observation it
+ * refers to (`observation_ref` + `item`), with the item's value before it.
+ * Undefined for any other alert type, or when the observation isn't found.
+ */
+export function alertChange(alert: Alert, block: Block, history: History, people: Person[]): AlertChange | undefined {
+  if (alert.type !== "value_changed" && alert.type !== "claim_without_proof") return undefined;
+  if (alert.observation_ref === undefined) return undefined;
+  const previous = new Map<string, string>();
+  for (const o of history.observations) {
+    if (!storing(o)) continue;
+    const from = previous.get(o.item) ?? NOT_RECORDED;
+    previous.set(o.item, o.stored_value);
+    if (o.message_id !== alert.observation_ref || (alert.item !== undefined && o.item !== alert.item)) continue;
+    return {
+      item: o.item,
+      label: block.items[o.item]?.label ?? o.item,
+      from: display(from),
+      to: display(o.stored_value),
+      quote: o.quote ?? "",
+      author: nameOf(people, o.author_id),
+      at: sgt(o.timestamp),
+      link: o.link,
+    };
+  }
+  return undefined;
+}
+
+/** For a `claimed` item: the link of the latest observation that stored `claimed`, if any. */
+function claimLink(history: History, name: string): string | undefined {
+  let link: string | undefined;
+  for (const o of history.observations) {
+    if (storing(o) && o.item === name && o.stored_value === CLAIMED) link = o.link;
+  }
+  return link;
+}
+
 /** For a `claimed` item: its latest stored value that wasn't `claimed`, or not_recorded. */
 function lastProven(history: History, name: string): string {
   let value = NOT_RECORDED;
@@ -187,7 +254,15 @@ function cardItems(block: Block, history: History, people: Person[]): CardItem[]
       display: display(state.value),
       since: state.since === null ? null : sgt(state.since),
     };
-    if (state.value === CLAIMED) return { ...base, noProof: true, lastProven: display(lastProven(history, name)) };
+    if (state.value === CLAIMED) {
+      const link = claimLink(history, name);
+      return {
+        ...base,
+        noProof: true,
+        lastProven: display(lastProven(history, name)),
+        ...(link === undefined ? {} : { claimLink: link }),
+      };
+    }
     if (state.proof === undefined) return base;
     const { quote, author_id, timestamp, link } = state.proof;
     return { ...base, proof: { quote, author: nameOf(people, author_id), at: sgt(timestamp), link } };
@@ -304,18 +379,33 @@ const isObject = (value: unknown): value is Record<string, unknown> =>
 
 const FILE_NAME = /^(.+)\.v([1-9]\d*)\.json$/;
 
-/** A draft entry's id, version and title from its raw JSON, falling back to the file name. */
-function draftOf(entry: DashboardBlockEntry, ctx: { now: Date; people: Person[] }): Draft | undefined {
-  const raw = entry.raw;
-  if (!isObject(raw) || raw.status !== "draft") return undefined;
+/** An entry's id and version from its raw JSON, falling back to the file name (so a broken file still counts). */
+function entryKey(entry: DashboardBlockEntry): { id: string; version: number } {
+  const raw = isObject(entry.raw) ? entry.raw : {};
   const fromFile = FILE_NAME.exec(entry.file);
   const id = typeof raw.id === "string" && raw.id !== "" ? raw.id : (fromFile?.[1] ?? entry.file);
   const version =
     typeof raw.version === "number" && Number.isInteger(raw.version) && raw.version > 0
       ? raw.version
       : Number(fromFile?.[2] ?? 0);
+  return { id, version };
+}
+
+/** R39: a raw rejection that passes `RejectionSchema`, with the manager's name and the time as +08:00; else null. */
+export function rejectionOf(value: unknown, people: Person[]): DraftRejection | null {
+  const parsed = RejectionSchema.safeParse(value);
+  if (!parsed.success) return null;
+  const { by, at, reason } = parsed.data;
+  return { by: nameOf(people, by), at: sgt(at), reason };
+}
+
+/** A draft entry's id, version, title, lint reasons and rejection from its raw JSON (id and version per `entryKey`). */
+function draftOf(entry: DashboardBlockEntry, ctx: { now: Date; people: Person[] }): Draft | undefined {
+  const raw = entry.raw;
+  if (!isObject(raw) || raw.status !== "draft") return undefined;
+  const { id, version } = entryKey(entry);
   const title = typeof raw.title === "string" && raw.title !== "" ? raw.title : null;
-  return { id, version, title, reasons: lintBlock(raw, ctx) };
+  return { id, version, title, reasons: lintBlock(raw, ctx), rejection: rejectionOf(raw.rejection, ctx.people) };
 }
 
 const byIdThenVersion = (a: { id: string; version: number }, b: { id: string; version: number }): number =>
@@ -358,24 +448,30 @@ export function buildDashboard({ blocks, histories, people, now, viewerId, demo 
   }
 
   if (viewer.role === "coordinator") {
+    // R39: a draft is listed only while it is its block's highest version.
+    const latest = new Map<string, number>();
+    for (const { id, version } of blocks.map(entryKey)) latest.set(id, Math.max(latest.get(id) ?? 0, version));
     lists.drafts = blocks
       .map((entry) => draftOf(entry, { now, people }))
-      .filter((d): d is Draft => d !== undefined)
+      .filter((d): d is Draft => d !== undefined && d.version >= (latest.get(d.id) ?? 0))
       .sort(byIdThenVersion);
   }
 
   const alerts = built
     .filter(({ block }) => seesAlerts(block, viewer.id))
     .flatMap(({ block, history }) =>
-      history.alerts.map(
-        (a): DashboardAlert => ({
+      history.alerts.map((a): DashboardAlert => {
+        const change = alertChange(a, block, history, people);
+        return {
           at: sgt(a.at),
           blockId: block.id,
+          title: block.title,
           version: alertVersion(a, history),
           type: a.type,
           text: a.text,
-        }),
-      ),
+          ...(change === undefined ? {} : { change }),
+        };
+      }),
     )
     .map((alert, index) => ({ alert, index }))
     .sort((a, b) => Date.parse(b.alert.at) - Date.parse(a.alert.at) || a.index - b.index)

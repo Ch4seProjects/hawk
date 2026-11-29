@@ -52,7 +52,7 @@ export const ALERT_TYPE_LABELS: Record<AlertType, string> = {
   expired: "Expired",
 };
 
-/** The toast's left accent bar per alert type; the type is always written out beside it. */
+/** The History timeline's left accent bar per alert type; the type is always written out beside it. */
 export const ALERT_ACCENT: Record<AlertType, string> = {
   value_changed: "border-l-accent-blue",
   claim_without_proof: "border-l-list-attention",
@@ -60,6 +60,19 @@ export const ALERT_ACCENT: Record<AlertType, string> = {
   check_missed: "border-l-late",
   done: "border-l-state-confirmed",
   expired: "border-l-list-stopped",
+};
+
+/**
+ * The toast title's colour per alert type: the title says the alert's nature
+ * in words and colour (all pass 4.5:1 on the white card).
+ */
+export const ALERT_TITLE_COLOR: Record<AlertType, string> = {
+  value_changed: "text-changed",
+  claim_without_proof: "text-state-claimed",
+  source_blocked: "text-blocked",
+  check_missed: "text-late",
+  done: "text-state-confirmed",
+  expired: "text-ink-muted",
 };
 
 /** An observation's reason code as one plain sentence (History page). */
@@ -112,4 +125,33 @@ export function codeParts(text: string): CodePart[] {
     push(true, rest.slice(open + 1, close));
     rest = rest.slice(close + 1);
   }
+}
+
+/** Short words kept lower case inside a title (they are still capitalised first and last). */
+const MINOR_WORDS = new Set(["a", "an", "and", "as", "at", "but", "by", "for", "in", "nor", "of", "on", "or", "per", "the", "to", "via", "vs"]);
+
+/**
+ * A card title in title case, for display only (the stored title is unchanged):
+ * "Mobile apps test readiness" → "Mobile Apps Test Readiness", "Apps follow-up" → "Apps Follow-Up".
+ * Short words stay lower case unless first or last; a word that already has a capital
+ * after its first letter (iOS, QA, T-101) is left as written.
+ */
+export function titleCase(title: string): string {
+  const words = title.split(/(\s+)/);
+  const last = words.length - 1;
+  return words
+    .map((word, index) => {
+      if (/^\s*$/.test(word)) return word;
+      if (/[A-Z]/.test(word.slice(1))) return word;
+      return word
+        .split("-")
+        .map((part, partIndex) => {
+          const lower = part.toLowerCase();
+          const edge = (index === 0 && partIndex === 0) || index === last;
+          if (!edge && partIndex === 0 && MINOR_WORDS.has(lower)) return lower;
+          return lower.charAt(0).toUpperCase() + lower.slice(1);
+        })
+        .join("-");
+    })
+    .join("");
 }

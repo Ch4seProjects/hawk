@@ -14,7 +14,7 @@ Deadline context: submit by end of Sun 2026-11-29; demo Wed 2026-12-02
 
 ## 1. Rules in scope
 
-M8 adds no new engine rules. It shows the engine's results and gates the buttons. Rule-ID tests cover what the screen must get right; screen-only tests use area tags (`dashboard:`, `dev:`, `diff:`, ADR 0016).
+M8 shows the engine's results and gates the buttons. It planned no new engine rules; one was added during the user's UI review: R39, Reject sends a version back to draft (review page redesign; confirmed by the user on 2026-11-29; ADR 0037). Rule-ID tests cover what the screen must get right; screen-only tests use area tags (`dashboard:`, `dev:`, `diff:`, ADR 0016).
 
 | Rule / spec | Summary (with this milestone's decisions) | Test file | Module |
 |---|---|---|---|
@@ -28,6 +28,7 @@ M8 adds no new engine rules. It shows the engine's results and gates the buttons
 | R11 | Approve is offered to the manager only; the server action passes the viewer to `approveVersion`, which refuses anyone else | `tests/dashboard.test.ts`, `tests/actions.test.ts` | `lib/dashboard.ts`, `lib/actions.ts` |
 | R12 | Edit is offered to the coordinator only; saving calls `proposeVersion` (lint shown, not required) | `tests/dashboard.test.ts`, `tests/actions.test.ts` | `lib/dashboard.ts`, `lib/actions.ts` |
 | R13 | "vN waiting for approval" badge while the old version keeps running | `tests/dashboard.test.ts` | `lib/dashboard.ts` |
+| R39 (added in the UI review, ADR 0037) | The manager can send a version in review back to draft with a required reason (1–280 characters); lint not needed; nothing else changes; the coordinator sees the reason on the Drafts card and edit page | `tests/versions.test.ts`, `tests/schemas.block.test.ts`, `tests/actions.test.ts`, `tests/dashboard.test.ts`, `tests/page-data.test.ts`, `tests/diff.test.ts` | `lib/versions.ts`, `lib/schemas/block.ts`, `lib/actions.ts`, `lib/dashboard.ts`, `lib/diff.ts`, `app/page-data.ts` |
 | R9 | The H-002 draft shows all its lint reasons (moment 1) | `tests/dashboard.test.ts` | `lib/dashboard.ts` |
 | §10 dev panel | Run next check (clock → next slot, run), Skip (next slot + 30 min, no run), Run until (each slot up to a chosen time), Reset; `/api/dev/*` 404 unless `HAWK_DEMO=true` | `tests/dev.test.ts` | `lib/dev.ts`, `app/api/dev/*` |
 | Moments 1–7 | The dashboard view at each demo moment, from a replay of the week in a temp dir | `tests/dashboard.moments.test.ts` | `lib/dashboard.ts`, `lib/dev.ts` |
@@ -41,7 +42,7 @@ From the brief (confirmed by the user on 2026-11-28, "I agree with your plan"):
 |---|---|---|---|
 | 1 | H-002 draft on the dashboard | A *Drafts* section, coordinator only, with its lint reasons | 0035 |
 | 2 | Where the role is kept | A `hawk_viewer` cookie (`u_maya` / `u_leo`), set by the switcher, read on the server | 0035 |
-| 3 | Edit form | A JSON textarea prefilled with the latest version, plus "Load Wednesday edit" (`data/seed/versions/H-001.v2.json`) | 0035 |
+| 3 | Edit form | A JSON textarea prefilled with the latest version, plus "Load Wednesday edit" (`data/seed/versions/H-001.v2.json`). Replaced in the UI review by form fields that mirror the review sheet, with "Load Wednesday edit" in the edit page's dev panel row (confirmed by the user on 2026-11-29) | 0035, 0038 |
 | 4 | Diff view | Field-by-field list of changed fields (added / removed entries for arrays); no diff library | 0035 |
 | 5 | Card "Run check now" | Same action as the dev panel's "Run next check" | 0035 |
 | 6 | Run until… | Built last in the dev-panel batch; a select of upcoming slots | 0035 |
@@ -96,6 +97,8 @@ Spec updates (documentation agent): §7 (Block `title`; seed titles), §3 (cooki
 | `tests/dashboard.test.ts`, `tests/dashboard.moments.test.ts`, `tests/dev.test.ts`, `tests/actions.test.ts`, `tests/history-view.test.ts`, `tests/diff.test.ts` | Tests |
 | `.claude/skills/design-system/SKILL.md` | Direction filled in (palette, font, radius, icons) |
 | `docs/adr/0035-dashboard-roles-and-routes.md`, `docs/adr/0036-design-direction.md` | New ADRs |
+| `docs/adr/0037-reject-sends-a-version-back-to-draft.md`, `app/components/reject-dialog.tsx` | Added in the UI review: R39 and the Reject modal |
+| `docs/adr/0038-edit-blocks-with-form-fields.md`, `app/components/block-form.ts`, `tests/block-form.test.ts` | Added in the UI review: the edit page as form fields (`fromDraft` / `toDraft`) |
 
 Dependencies: **no npm packages.** Inter comes through `next/font/google` (part of `next`); Lucide icons are copied SVGs under ISC. Both approved by the user on 2026-11-28.
 
@@ -118,7 +121,7 @@ Each step: test-writer → test-runner (red, right reason) → code-writer → t
 
 **Change to batches E and F:** their logic is committed on its own first, as `feat(history): history timeline, thread view and diff`: `lib/history-view.ts`, `lib/diff.ts`, the helpers shared from `lib/dashboard.ts`, `tests/history-view.test.ts` and `tests/diff.test.ts`. The E and F pages follow in one commit, `feat(ui): history, thread, edit and review pages`. Decisions are in ADR 0035, "Decided during batches E and F logic".
 
-**After the ux review:** `fix(ui): ux review fixes for history, review, edit and cards` (fixes the user approved on 2026-11-29; ADR 0035 "Decided after the ux review"). At the check-in: `fix(blocks): reject whitespace-only titles` and `docs: confirm milestone 8 check-in decisions` (ADR 0035 "Milestone check-in").
+**After the ux review:** `fix(ui): ux review fixes for history, review, edit and cards` (fixes the user approved on 2026-11-29; ADR 0035 "Decided after the ux review"). At the check-in: `fix(blocks): reject whitespace-only titles` and `docs: confirm milestone 8 check-in decisions` (ADR 0035 "Milestone check-in"). During the user's UI review: `feat(ui): redesign the block card` and `feat(ui): notifications panel and simpler alert toasts` (ADR 0035 "Block card redesign", "Alerts redesign"); the plan's "Latest alerts" list became the Notifications panel. Then `feat(ui): plain-language review page` (ADR 0035 "Review page redesign", ADR 0037), one commit: rows 13 and 19's "Approve v2? v1 will stop." question and v1's JSON view became the general confirm modal and the review sheet; the decision moved to a bottom-right row with **Reject** and **Approve**; the card's button became "Review"; and R39 (Reject sends a version back to draft with a reason) was added with its `R39:` tests. Row 13's "one confirm modal" is now two: Approve and Reject. Then `feat(ui): newest-first history timeline` (ADR 0035 "History page redesign"), one commit: batch E's oldest-first timeline is now newest first, each row's time and version sit at the top left, alert rows show the type, the change in words and "Link to thread" (from the panel's `alertChange`), and check rows show "Check ran", the status sentence and the blocked-source pills on their own lines. Then `feat(ui): fixed-height pages with one scrolling region` (ADR 0036 "Fixed-height pages, one scrolling region"), one commit: from `sm` up, the dashboard, History, review and thread pages fit the window and only one region scrolls (the block lists, the timeline, the review details, the messages), so the dashboard header and the review's Reject / Approve row stay in view; phones still scroll the whole page. Then `feat(ui): thread viewer message rows` (ADR 0035 "Thread viewer redesign"), one commit: each message shows an avatar placeholder, the author in bold with the text under it, and the id and date at the top right; the linked message's left border and visible "· Linked message" text became a blue dot after the name plus the row tint, with "(linked message)" kept for screen readers. Then `feat(ui): edit blocks with form fields` (ADR 0038, ADR 0035 "Page-level dev panel"), one commit: row 3's JSON textarea became form fields that mirror the review sheet, with live lint in a Checks card and Save at the bottom right; the intro box shows only for a send-back note or the demo note; "Load Wednesday edit" moved into the edit page's own dev panel row (demo only); and saving the Wednesday edit no longer hides "Saved as v2, waiting for approval". Then `feat(ui): drafts card problems grouped by section` (ADR 0035 "Dashboard lists redesign", ADR 0038 item 4), one commit: the Drafts card shows each lint problem as its message only (no rule pill, no field path), grouped under the review sheet section its field belongs to, with a red ✕ and red text; the edit page's Save hint is gone and a refused save's "Not saved: …" sits at the far left of the Save row. Then `fix(ui): ux review fixes for the redesigned pages` (ADR 0036 "Changed after the ux review", ADR 0035 "UX review of the redesigned UI"), one commit: the fixed-height layout switches on at the new `tall` variant (wide **and** tall enough) instead of `sm`, so at 200% zoom and in short windows the whole page scrolls; the edit page gains a screen-reader-only "Block fields" H2; the Draft card meta reads "H-002 · V1 · DRAFT · …"; the review, edit and History page titles are in title case; and item names keep their case in the review sheet's uppercase "What Hawk tracks" title.
 
 ## 5. Acceptance criteria
 
@@ -135,6 +138,7 @@ Always:
 - [x] Every rule in scope has a test titled with its ID or area tag, committed with or before its code. Proven by: `git log`, test titles
 - [x] Decisions recorded as ADRs with spec updates, each batch with its own docs (ADR 0035, 0036)
 - [x] ux-reviewer run; merge-reviewer: PASS (re-run at close)
+  - ux-reviewer re-run on the redesigned UI on `feat/m8-ui-review` (2026-11-29): verdict "changes needed", with one must-fix (the fixed-height layout gated on width only, so its scroll region shrank to a sliver at 200% zoom), now fixed in `fix(ui): ux review fixes for the redesigned pages`. The items the user chose to leave are in spec §16 "Known UI limits" and ADR 0035 "UX review of the redesigned UI"
 
 ## 6. Verification (at close, before merge-reviewer)
 
@@ -145,8 +149,8 @@ Always:
 | Lint | `npm run lint` | clean |
 | Answer key | `npm run verify` | 17/17 slots match the answer key |
 | Container | rebuild; `docker compose up` serves :3000 with Inter loaded; `docker compose run --rm app npm test` | `docker compose build` ok; `docker compose up` served `/` with 200 and its stylesheet sets `font-family: Inter`; in the container 45 files, 1465 tests passed |
-| Walk-through | moments 1–7 in the browser, as Maya and as Leo | Moved to `feat/m8-ui-review` (user's decision, 2026-11-29); recorded there before its merge |
-| Each acceptance criterion | its "proven by" check from §5 | All ticked in §5; the walk-through parts are on `feat/m8-ui-review` |
+| Walk-through | moments 1–7 in the browser, as Maya and as Leo | Done 2026-11-29 on `feat/m8-ui-review` (Chrome, 1366×900, mock AI, from Reset): all 7 moments as spec §13 says, plus Maya approving v1 and v2 (diff lists only the two Wednesday changes), Leo's Wednesday edit through the edit page's dev panel, the Tue 17:00 injection rejected by code, a proof link landing on `/threads/T-101#M11`, the Notifications panel at narrow width (500px, Chrome's minimum; no sideways scroll), and Reject with a reason shown on Leo's Drafts card. No console or server errors. A true 390px window was not available in this browser |
+| Each acceptance criterion | its "proven by" check from §5 | All ticked in §5; the walk-through parts passed on `feat/m8-ui-review` (row above) |
 
 ## 7. Open items
 
