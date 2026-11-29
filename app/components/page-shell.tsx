@@ -23,10 +23,10 @@ export function PageShell({
   /** Demo tools for this page only (e.g. the edit page's "Load Wednesday edit"), shown as the header's dev panel row; omit for none. */
   devPanel?: ReactNode;
   /**
-   * From the `sm` breakpoint, the page is exactly the window's height and does not
+   * When the window is wide and tall enough (the `tall` variant), the page is exactly the window's height and does not
    * scroll; one child region scrolls inside instead (the History timeline, the
-   * review details, the thread's messages), ADR 0036. On a phone the whole page
-   * scrolls as usual.
+   * review details, the thread's messages), ADR 0036. Otherwise (a phone, a short
+   * window, 200% zoom) the whole page scrolls as usual.
    */
   fill?: boolean;
   viewers: ViewerOption[];
@@ -40,8 +40,8 @@ export function PageShell({
 }) {
   const nowIso = toSgtIso(now);
   return (
-    // `sm:relative` with the overflow, so nothing absolutely positioned inside can stretch the page past the window.
-    <div className={fill ? "flex flex-1 flex-col sm:relative sm:h-dvh sm:flex-none sm:overflow-hidden" : "contents"}>
+    // `tall:relative` with the overflow, so nothing absolutely positioned inside can stretch the page past the window.
+    <div className={fill ? "flex flex-1 flex-col tall:relative tall:h-dvh tall:flex-none tall:overflow-hidden" : "contents"}>
       <header className="border-b border-line bg-card">
         <div className="mx-auto flex w-full max-w-6xl flex-wrap items-center gap-x-6 gap-y-2 px-4 py-3 sm:px-6">
           <Link href="/" className="text-page-title text-ink">
@@ -59,7 +59,7 @@ export function PageShell({
         {devPanel === undefined ? null : <DevPanelRow>{devPanel}</DevPanelRow>}
       </header>
 
-      <main className={`mx-auto flex w-full max-w-6xl flex-col gap-6 px-4 py-6 sm:px-6 ${fill ? "sm:min-h-0 sm:flex-1" : ""}`}>
+      <main className={`mx-auto flex w-full max-w-6xl flex-col gap-6 px-4 py-6 sm:px-6 ${fill ? "tall:min-h-0 tall:flex-1" : ""}`}>
         <div className="flex flex-col gap-2">
           <Link
             href="/"

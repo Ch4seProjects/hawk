@@ -3,7 +3,7 @@ import { cookies } from "next/headers";
 import { notFound } from "next/navigation";
 import { loadEditPage, loadPageContext, loadThreads } from "@/app/page-data";
 import { EditForm } from "@/app/components/edit-form";
-import { formatTime } from "@/app/components/format";
+import { formatTime, titleCase } from "@/app/components/format";
 import { DevPanelLabel, PageShell, RoleNotice } from "@/app/components/page-shell";
 import { secondaryButton } from "@/app/components/ui";
 import { PencilIcon, RotateCcwIcon } from "@/app/components/icons";
@@ -29,7 +29,7 @@ export default async function EditPage({ params, searchParams }: PageProps<"/blo
   const data = loadEditPage(ctx, id, load);
   if (data === null) notFound();
 
-  const shell = { viewers: ctx.viewers, viewerId: ctx.viewer.id, now: ctx.now, title: `Edit: ${data.title ?? id}` };
+  const shell = { viewers: ctx.viewers, viewerId: ctx.viewer.id, now: ctx.now, title: `Edit: ${data.title === null ? id : titleCase(data.title)}` };
 
   if (ctx.viewer.role !== "coordinator") {
     return (

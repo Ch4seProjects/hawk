@@ -292,7 +292,7 @@ In the same manual UI review the user redesigned the review page, `/blocks/[id]/
    - Approvable (`canApprove`: in review and lint clean): **Reject** (secondary) and **Approve** (primary). Neither has an icon or a version number.
    - In review but lint fails (`canReject` only): "Lint must pass before this can be approved." and **Reject**.
    - Any other status: "This version is <status>. Only a version in review can be approved."
-   - *Amended by the fixed-height layout (2026-11-29, [ADR 0036](0036-design-direction.md)): from `sm` up the row sits below the one scrolling region, so it is always visible.*
+   - *Amended by the fixed-height layout (2026-11-29, [ADR 0036](0036-design-direction.md)): from `sm` up the row sits below the one scrolling region, so it is always visible. Since the ux review of the redesign (2026-11-29) this is from `tall` up: wide and tall enough.*
 5. **Plain-words helpers:** `app/components/block-words.ts`, all pure: `personName`, `andList`, `sourceWords`, `stageNeeds`, `daysWords` (a run of 3 or more consecutive days reads "Mon–Fri"), `scheduleWords`, `dateWords` (a Singapore calendar date, ADR 0010), `alertWords`, `doneWhenWords`, `FIELD_WORDS`, `fieldWords`, `valueWords`.
 6. **Data:** `loadReviewPage` (`app/page-data.ts`) also returns `block` (the parsed version, or null), `threads` (the chat's threads, from `loadChat(seedDir)`) and `canReject` (raw status `in_review`; lint does not matter, R39).
 7. **Approve modal** (`app/components/approve-dialog.tsx`):
@@ -406,6 +406,29 @@ In the same manual UI review the user redesigned the problem list on the coordin
 - The flat list of reasons on the Drafts card, in lint's order. It is now one row per section, in the sheet's order.
 
 **Process note.** As with the other redesigns, the code came first during the live review. Tests: `tests/block-words.test.ts`, the `dashboard:` tests for `sectionOfField` and `groupBySection` (e.g. "dashboard: lint field %s belongs to the review sheet section %s", "dashboard: H-002's seven problems group into Done when, What Hawk tracks, Where Hawk looks and Schedule, in sheet order", "dashboard: within a section reasons keep lint's order, and an unknown section goes last", "dashboard: no reasons give no groups"). The card itself is covered by the walk-through (decision 16).
+
+### UX review of the redesigned UI (confirmed by the user on 2026-11-29)
+
+The ux-reviewer was run again on the redesigned pages. Its verdict was "changes needed", with one must-fix: the fixed-height layout switched on by width alone, so at 200% zoom or in a short window the one scrolling region shrank to a sliver. That fix is recorded in [ADR 0036](0036-design-direction.md) ("Changed after the ux review"). The user chose these other fixes:
+
+1. **Edit page heading order.** A screen-reader-only `<h2>Block fields</h2>` labels the form's section, so headings go H1 → H2 → H3. Before, the form's H3 section titles came before the H2 "Checks".
+2. **Draft card meta** reads "H-002 · V1 · DRAFT · 7 LINT PROBLEMS" (caps by CSS; was "H-002 V1 · …"). It now matches the block card's "H-001 · V1".
+3. **Page titles in title case**, like the cards (`titleCase`, display only). This settles whether page titles follow the cards. The review page reads "Review: Mobile Apps Test Readiness", the edit page "Edit: Mobile Apps Test Readiness" and the History page "Mobile Apps Test Readiness". Thread page titles are channel names and are unchanged.
+4. **Item names keep their case** in the uppercase review sheet title: "WHAT HAWK TRACKS: iPhone app and Android app", not "IPHONE APP". The names sit in a `normal-case` span, so `SheetSection`'s `title` now takes a `ReactNode`, not only a string.
+
+**Not fixed (left by the user's choice; candidates for later).** The M9 write-up can name these as known limits:
+
+- **"What's changed" shows one change.** When one message changes two items (M06 at Tue 13:00 claims both apps), the card's closed line names only one of them.
+- **"no proof" is only inside the toggle.** A claimed item's "no proof · last proven: X" shows only when "What's changed" is open.
+- **The linked message in a thread** is marked only by a small dot and a faint row tint, which are lost in forced-colours mode. Screen readers still hear "(linked message)".
+- **Smaller items:**
+  - every page has the same browser tab title;
+  - the bell badge's font size;
+  - the toast landmark is always in the page, even with no toasts;
+  - at 375px the Notifications panel covers the header;
+  - on the dashboard, `<main>` sits inside a region.
+
+**Process note.** These are UI fixes only; no view-model or engine code changed, and no test was added. The pages are covered by the walk-through (decision 16).
 
 ## Alternatives considered
 

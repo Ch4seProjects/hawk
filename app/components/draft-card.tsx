@@ -25,7 +25,7 @@ export function DraftCard({ draft }: { draft: Draft }) {
           {titleCase(draft.title ?? "Untitled draft")}
         </h3>
         <p className="text-meta tracking-wide text-ink-muted uppercase tabular-nums">
-          {draft.id} v{draft.version} · draft · {count === 0 ? "no lint problems" : `${count} lint ${count === 1 ? "problem" : "problems"}`}
+          {draft.id} · v{draft.version} · draft · {count === 0 ? "no lint problems" : `${count} lint ${count === 1 ? "problem" : "problems"}`}
         </p>
       </header>
       {rejection !== null ? (

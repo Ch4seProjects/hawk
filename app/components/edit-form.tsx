@@ -297,20 +297,24 @@ export function EditForm({
   const unknownSources = form.sources.filter((id) => !threads.some((t) => t.id === id));
 
   return (
-    <form action={action} className="flex flex-col gap-6 sm:min-h-0 sm:flex-1">
+    <form action={action} className="flex flex-col gap-6 tall:min-h-0 tall:flex-1">
       <input type="hidden" name="blockId" value={blockId} />
       <input type="hidden" name="json" value={json} />
 
-      {/* From `sm` up this region scrolls and the Save row below stays in view (ADR 0036). */}
+      {/* When the window is wide and tall enough (`tall`) this region scrolls and the Save row below stays in view (ADR 0036). */}
       <div
         role="region"
         aria-label="Block fields and checks"
         tabIndex={0}
-        className="relative flex flex-col gap-6 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink sm:min-h-0 sm:flex-1 sm:overflow-y-auto"
+        className="relative flex flex-col gap-6 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink tall:min-h-0 tall:flex-1 tall:overflow-y-auto"
       >
         {intro}
 
-        <section aria-label="Block fields" className="flex flex-col divide-y divide-dashed divide-line rounded-card border border-line bg-card p-4">
+        <section aria-labelledby="edit-fields" className="flex flex-col divide-y divide-dashed divide-line rounded-card border border-line bg-card p-4">
+          {/* Keeps the heading order H1 → H2 → H3 for screen readers; the section titles are the visible headings. */}
+          <h2 id="edit-fields" className="sr-only">
+            Block fields
+          </h2>
           <SheetSection title="Title">
             <input
               aria-label="Title"

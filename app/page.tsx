@@ -22,10 +22,10 @@ export default async function Dashboard() {
 
   return (
     <DevActionsProvider>
-      {/* From `sm` up the page fits the window: the header (with the dev panel) stays in view and
+      {/* When the window is wide and tall enough (`tall`) the page fits the window: the header (with the dev panel) stays in view and
           only the lists below scroll. `relative` keeps positioned children inside the clip. On a
           phone the whole page scrolls as usual. */}
-      <div className="flex flex-1 flex-col sm:relative sm:h-dvh sm:flex-none sm:overflow-hidden">
+      <div className="flex flex-1 flex-col tall:relative tall:h-dvh tall:flex-none tall:overflow-hidden">
         <header className="shrink-0 border-b border-line bg-card">
           <div className="mx-auto flex w-full max-w-6xl flex-wrap items-center gap-x-6 gap-y-2 px-4 py-3 sm:px-6">
             <h1 className="text-page-title text-ink">Hawk</h1>
@@ -55,7 +55,7 @@ export default async function Dashboard() {
           role="region"
           aria-label="Block lists"
           tabIndex={0}
-          className="focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ink sm:relative sm:min-h-0 sm:flex-1 sm:overflow-y-auto"
+          className="focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ink tall:relative tall:min-h-0 tall:flex-1 tall:overflow-y-auto"
         >
           <main className="mx-auto flex w-full max-w-6xl flex-col gap-6 px-4 py-6 sm:px-6">
             <Section

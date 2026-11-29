@@ -29,7 +29,8 @@ export function SheetSection({
   id,
   as: Heading = "h3",
 }: {
-  title: string;
+  /** Words, or words with parts that keep their own case (item names inside the uppercase title). */
+  title: ReactNode;
   children: ReactNode;
   id?: string;
   as?: "h2" | "h3" | "h4";
@@ -90,7 +91,15 @@ export function BlockSheet({ block, people, threads }: { block: Block; people: P
       </SheetSection>
 
       {groupItems(block.items).map(({ labels, item }) => (
-        <SheetSection key={labels.join("|")} title={`What Hawk tracks: ${andList(labels)}`}>
+        <SheetSection
+          key={labels.join("|")}
+          // Item names keep their case: "iPhone app", not "IPHONE APP".
+          title={
+            <>
+              What Hawk tracks: <span className="normal-case">{andList(labels)}</span>
+            </>
+          }
+        >
           <StageTable item={item} people={people} />
         </SheetSection>
       ))}

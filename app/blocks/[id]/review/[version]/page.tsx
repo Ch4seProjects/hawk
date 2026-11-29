@@ -4,7 +4,7 @@ import { loadPageContext, loadReviewPage } from "@/app/page-data";
 import { ApproveDialog } from "@/app/components/approve-dialog";
 import { BlockSheet, SheetSection, TechnicalDetails } from "@/app/components/block-sheet";
 import { FieldDiff } from "@/app/components/field-diff";
-import { stateLabel } from "@/app/components/format";
+import { stateLabel, titleCase } from "@/app/components/format";
 import { LintResult } from "@/app/components/lint-result";
 import { PageShell, RoleNotice } from "@/app/components/page-shell";
 import { RejectDialog } from "@/app/components/reject-dialog";
@@ -39,7 +39,7 @@ export default async function ReviewPage({ params }: PageProps<"/blocks/[id]/rev
     viewers: ctx.viewers,
     viewerId: ctx.viewer.id,
     now: ctx.now,
-    title: `Review: ${data.title ?? "Untitled draft"}`,
+    title: `Review: ${titleCase(data.title ?? "Untitled draft")}`,
     meta: `${id} · v${version} · ${status}`,
   };
 
@@ -53,12 +53,12 @@ export default async function ReviewPage({ params }: PageProps<"/blocks/[id]/rev
 
   return (
     <PageShell {...shell} fill>
-      {/* From `sm` up the page stays still: this region scrolls and the decision row below is always in view. */}
+      {/* When the window is wide and tall enough (`tall`) the page stays still: this region scrolls and the decision row below is always in view. */}
       <div
         role="region"
         aria-label={`v${version} details and checks`}
         tabIndex={0}
-        className="relative flex flex-col gap-6 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink sm:min-h-0 sm:flex-1 sm:overflow-y-auto"
+        className="relative flex flex-col gap-6 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink tall:min-h-0 tall:flex-1 tall:overflow-y-auto"
       >
         {data.compare !== null && data.block !== null ? (
           <section aria-labelledby="review-diff" className="flex flex-col gap-3 rounded-card border border-line bg-card p-4">

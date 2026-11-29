@@ -1,6 +1,7 @@
 import { cookies } from "next/headers";
 import { notFound } from "next/navigation";
 import { loadHistoryPage, loadPageContext } from "@/app/page-data";
+import { titleCase } from "@/app/components/format";
 import { PageShell } from "@/app/components/page-shell";
 import { Timeline } from "@/app/components/timeline";
 import { VIEWER_COOKIE } from "@/lib/actions";
@@ -16,7 +17,7 @@ export default async function HistoryPage({ params }: PageProps<"/blocks/[id]">)
   if (view === null) notFound();
 
   return (
-    <PageShell viewers={ctx.viewers} viewerId={ctx.viewer.id} now={ctx.now} title={view.title} meta={`${view.blockId} · history`} fill>
+    <PageShell viewers={ctx.viewers} viewerId={ctx.viewer.id} now={ctx.now} title={titleCase(view.title)} meta={`${view.blockId} · history`} fill>
       <Timeline entries={view.entries} />
     </PageShell>
   );
