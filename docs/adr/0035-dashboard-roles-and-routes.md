@@ -133,6 +133,7 @@ Milestone 8 makes all seven demo moments clickable at `http://localhost:3000`. T
 - **Proof links** are plain `<a>` (a full page load), not Next `<Link>`, on cards and in the timeline. So the thread page's CSS `:target` highlight applies on arrival.
 - **Thread viewer:**
   - The linked message is highlighted with CSS `:target`: a left accent border plus the text "· Linked message", so it is not colour only. No JavaScript.
+    - *Amended by the thread viewer redesign (2026-11-29, see below): no left border and no visible "· Linked message"; the target gets a blue dot after the author's name and the faint row tint, and screen readers hear "(linked message)".*
   - Meta "T-101 · messages up to <now>". No messages by `now`: "No messages in this thread by <now>."
   - Not found: the title is the id, then "This thread was not found in the chat. Hawk has no messages to show for it."
   - Forbidden: "Hawk can't read this thread (forbidden), so no messages are shown."
@@ -344,6 +345,26 @@ In the same manual UI review the user redesigned the History page timeline, `/bl
 - The check row "Check ran · <status>" on one line. It is now "Check ran", the status sentence and the blocked-source pills, each on its own line.
 
 **Tests:** `tests/history-view.test.ts`: the 9 tests that pinned oldest first now pin newest first (e.g. "history: within one instant the order is missed, alert, observation, check, whatever the stored order"), plus "history: the newest-first list is exactly the oldest-first order reversed", "history: within one kind at one instant, the later history entry comes first", "history: at the end of the week the newest entry is first, the oldest last, and times never go up", "R37: the M02 value_changed alert carries the change: iPhone app, not recorded to in_review, with M02's link", "R37: each M06 claim_without_proof alert carries a change to claimed, from the item's previous value", "R37: every alert's change is what alertChange gives for the shown block, and only message alerts have one", "R36: the source_blocked alert has no change key at all", "history: an alert whose observation is not in the history has no change key" and "R38: a viewer outside visible_to gets no alert entries all week, so no alert change leaks". The page itself is covered by the walk-through (decision 16).
+
+### Thread viewer redesign (confirmed by the user on 2026-11-29)
+
+In the same manual UI review the user redesigned each message row of the thread viewer, `/threads/[id]` (`app/threads/[id]/page.tsx`).
+
+1. **Left:** a round avatar placeholder, then the author and the message.
+   - The avatar is a grey circle (`bg-well` with `border-line`) holding the `UserIcon`. It is decorative (`aria-hidden`).
+   - Beside it, the author's name in bold, with the message text under it.
+2. **Top right:** the message id and date on one line, e.g. "M02 · Mon 16 Nov 10:02". Both are the same quiet meta text (`text-meta text-ink-muted`); the id is no longer bold ink.
+3. **Linked message** (CSS `:target`, still no JavaScript):
+   - A small blue dot (`bg-accent-blue`) just right of the author's name.
+   - The faint `bg-page` row tint, which is kept.
+   - Screen readers still get "(linked message)" after the name. It is `sr-only` and shown only on the target.
+4. **Unchanged:** messages up to `now`, the forbidden and not-found states, and `#M02` scrolling the linked message into view inside the scrolling list (fixed-height layout, [ADR 0036](0036-design-direction.md)).
+
+**What this replaces.** These earlier bullets stay as history:
+- The E and F pages, "Thread viewer": the linked message's "left accent border plus the text '· Linked message'". The 4px blue left border is gone, and so is the visible "· Linked message" text. The target now gets the blue dot and the row tint; only screen readers hear "(linked message)".
+- The one meta line above each message's text, "M02 · Kim Lee · Mon 16 Nov 10:02 · Linked message". The author now sits above the text beside the avatar, and the id and date sit at the top right.
+
+**Process note.** As before, the code came first during the live review. This is a layout change only: `buildThreadView` and its tests are unchanged. The page itself is covered by the walk-through (decision 16).
 
 ## Alternatives considered
 
