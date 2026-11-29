@@ -5,13 +5,18 @@ import {
   daysWords,
   doneWhenWords,
   fieldWords,
+  groupBySection,
   personName,
   scheduleWords,
+  sectionOfField,
+  SHEET_SECTIONS,
   sourceWords,
   stageNeeds,
   valueWords,
 } from "@/app/components/block-words";
+import { lintBlock, type LintReason } from "@/lib/lint";
 import type { Block, Person, ProofRule, Thread } from "@/lib/schemas";
+import fs from "node:fs";
 
 // Review page redesign (2026-11-29, ADR 0035 "Review page redesign"): a block
 // version in plain words for a non-technical manager. Pure helpers in
@@ -138,5 +143,78 @@ describe("block words: done when and changed fields", () => {
       "a developer saying it works on their own device",
     );
     expect(valueWords("goal", null, ctx)).toBe("none");
+  });
+});
+
+// Dashboard lists redesign (2026-11-29): the Drafts card groups lint problems
+// by the review sheet's sections, in the sheet's order.
+describe("sectionOfField / groupBySection (Drafts card)", () => {
+  it.each([
+    ["title", "Title"],
+    ["goal", "Done when"],
+    ["done_when.all.0.item", "Done when"],
+    ["items.apps.values", "What Hawk tracks"],
+    ["not_counted.0", "Doesn't count"],
+    ["sources", "Where Hawk looks"],
+    ["sources.4", "Where Hawk looks"],
+    ["people_who_count", "Where Hawk looks"],
+    ["check_times.times.0", "Schedule"],
+    ["stuck_after_days", "Schedule"],
+    ["expires_on", "Schedule"],
+    ["alert_on", "Alerts"],
+    ["visible_to", "Who sees it"],
+    ["requested_by", "The request"],
+  ])("dashboard: lint field %s belongs to the review sheet section %s", (field, section) => {
+    expect(sectionOfField(field)).toBe(section);
+  });
+
+  it("dashboard: stop_when is under Schedule, and a field no sheet section shows is Other", () => {
+    expect(sectionOfField("stop_when")).toBe("Schedule");
+    expect(sectionOfField("version")).toBe("Other");
+    expect(sectionOfField("whatever.0")).toBe("Other");
+  });
+
+  it("dashboard: every section title is one the review sheet uses, in its order", () => {
+    expect(SHEET_SECTIONS.map((s) => s.title)).toEqual([
+      "Title",
+      "The request",
+      "Done when",
+      "What Hawk tracks",
+      "Doesn't count",
+      "Where Hawk looks",
+      "Schedule",
+      "Alerts",
+      "Who sees it",
+    ]);
+  });
+
+  it("dashboard: H-002's seven problems group into Done when, What Hawk tracks, Where Hawk looks and Schedule, in sheet order", () => {
+    const raw: unknown = JSON.parse(fs.readFileSync("data/seed/blocks/H-002.v1.json", "utf8"));
+    const seedPeople = JSON.parse(fs.readFileSync("data/seed/people.json", "utf8")) as Person[];
+    const reasons = lintBlock(raw, { now: new Date("2026-11-16T08:00:00+08:00"), people: seedPeople });
+    expect(reasons).toHaveLength(7);
+    const groups = groupBySection(reasons);
+    expect(groups.map((g) => g.section)).toEqual(["Done when", "What Hawk tracks", "Where Hawk looks", "Schedule"]);
+    expect(groups.map((g) => g.reasons.map((r) => r.field))).toEqual([
+      ["goal", "done_when.all.0.item"],
+      ["items.apps.values"],
+      ["sources", "sources.4"],
+      ["expires_on", "expires_on"],
+    ]);
+    expect(groups.flatMap((g) => g.reasons)).toHaveLength(reasons.length);
+  });
+
+  it("dashboard: within a section reasons keep lint's order, and an unknown section goes last", () => {
+    const r = (field: string, message: string): LintReason => ({ rule: "R1", field, message });
+    const groups = groupBySection([r("version", "a"), r("sources.1", "b"), r("title", "c"), r("sources", "d")]);
+    expect(groups).toEqual([
+      { section: "Title", reasons: [r("title", "c")] },
+      { section: "Where Hawk looks", reasons: [r("sources.1", "b"), r("sources", "d")] },
+      { section: "Other", reasons: [r("version", "a")] },
+    ]);
+  });
+
+  it("dashboard: no reasons give no groups", () => {
+    expect(groupBySection([])).toEqual([]);
   });
 });

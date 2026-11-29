@@ -1,4 +1,5 @@
 import { stateLabel } from "@/app/components/format";
+import type { LintReason } from "@/lib/lint";
 import type { AlertType, Block, CheckTimes, Person, ProofRule, Thread } from "@/lib/schemas";
 
 // A block in plain words for a non-technical manager (review page, ADR 0035):
@@ -150,4 +151,45 @@ export function valueWords(
   }
   if (typeof value === "string") return value;
   return JSON.stringify(value);
+}
+
+/** The review sheet's sections, in its order, and the block fields each one shows. */
+export const SHEET_SECTIONS: { title: string; fields: string[] }[] = [
+  { title: "Title", fields: ["title"] },
+  { title: "The request", fields: ["request", "requested_by"] },
+  { title: "Done when", fields: ["goal", "done_when"] },
+  { title: "What Hawk tracks", fields: ["items"] },
+  { title: "Doesn't count", fields: ["not_counted"] },
+  { title: "Where Hawk looks", fields: ["sources", "people_who_count"] },
+  { title: "Schedule", fields: ["check_times", "stuck_after_days", "stop_when", "expires_on"] },
+  { title: "Alerts", fields: ["alert_on"] },
+  { title: "Who sees it", fields: ["visible_to"] },
+];
+
+/**
+ * A lint field path's review-sheet section: `sources.4` → "Where Hawk looks",
+ * `done_when.all.0.item` → "Done when". A field no section shows (id, version,
+ * status, approval, stop reason) is "Other".
+ */
+export function sectionOfField(field: string): string {
+  const top = field.split(".")[0] ?? field;
+  return SHEET_SECTIONS.find((s) => s.fields.includes(top))?.title ?? "Other";
+}
+
+/**
+ * Lint reasons grouped by the review sheet section their field belongs to
+ * ("Done when" holds `goal` and `done_when`), sections in the sheet's order,
+ * any other section after them; reasons keep their own order. Pure.
+ */
+export function groupBySection(reasons: LintReason[]): { section: string; reasons: LintReason[] }[] {
+  const groups = new Map<string, LintReason[]>();
+  for (const reason of reasons) {
+    const section = sectionOfField(reason.field);
+    groups.set(section, [...(groups.get(section) ?? []), reason]);
+  }
+  const rank = (section: string): number => {
+    const i = SHEET_SECTIONS.findIndex((s) => s.title === section);
+    return i === -1 ? SHEET_SECTIONS.length : i;
+  };
+  return [...groups].map(([section, list]) => ({ section, reasons: list })).sort((x, y) => rank(x.section) - rank(y.section));
 }

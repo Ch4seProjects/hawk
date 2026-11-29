@@ -21,7 +21,8 @@ The edit page (`/blocks/[id]/edit`) was a JSON textarea ([ADR 0035](0035-dashboa
    - **Schedule:** Mon–Sun chips, time inputs with add and remove, "“Stuck” after N days with no change (0 = off)", "Stops when done, or at the end of <date>".
    - **Alerts** and **Who sees it:** ticks. Who sees it lists Hawk users.
 3. **Checks:** a Checks card under the form runs `lintBlock` live on the draft at the simulated `now`. With problems it adds "You can still save; the manager can approve only once there are no problems."
-4. **Save** sits at the bottom right, below the scrolling region (fixed-height layout, [ADR 0036](0036-design-direction.md)), with the hint "Saves vN; the manager approves it before Hawk uses it."
+4. **Save** ("Save new version", "Saving…" while pending) sits at the bottom right, below the scrolling region (fixed-height layout, [ADR 0036](0036-design-direction.md)). A refused save's "Not saved: <error>" sits at the far left of the same row, with Save at the far right.
+   - *Amended in the dashboard lists redesign (confirmed by the user on 2026-11-29): the hint "Saves vN; the manager approves it before Hawk uses it." beside Save was removed. The meta line still says "this saves vN". The refusal moved to the far left of the Save row.*
 5. **Mechanism.** `fromDraft` and `toDraft` in `app/components/block-form.ts` are pure. The save path is unchanged: the form posts the draft JSON to `saveEditAction` → `saveEdit` → `proposeVersion`, so every server check stays (role, JSON, id, version, request, lifecycle fields).
    - An untouched form saves exactly the JSON it loaded, key order kept. Checked for H-001 v1, the Wednesday v2 and H-002.
    - Fields the form doesn't own (`id`, `version`, `request`, `status`, approval and stop fields) pass through untouched.
@@ -39,7 +40,7 @@ The edit page (`/blocks/[id]/edit`) was a JSON textarea ([ADR 0035](0035-dashboa
 ## Consequences
 
 - The coordinator never sees JSON. The manager's review page still has "Technical details (JSON)".
-- **Known limits:** stages can't be reordered (a new stage is added at the end). Lint messages are still in their technical form (rule, field path). "Stuck after" left empty is not flagged by live lint (lint does not check `stuck_after_days`); the block schema refuses it on save, so Leo sees "Not saved: …" instead.
+- **Known limits:** stages can't be reordered (a new stage is added at the end). Lint messages on the edit page are still in their technical form (rule, field path); the Drafts card shows the messages only, grouped by sheet section ([ADR 0035](0035-dashboard-roles-and-routes.md) "Dashboard lists redesign"). "Stuck after" left empty is not flagged by live lint (lint does not check `stuck_after_days`); the block schema refuses it on save, so Leo sees "Not saved: …" instead.
 - The page-level dev panel that holds "Load Wednesday edit" is in [ADR 0035](0035-dashboard-roles-and-routes.md) "Page-level dev panel".
 - Spec: §5 setup step 2, §7 folder layout (`block-form`), §11 Edit and approve and the fixed-height page list, §13 Wednesday step.
 - Tests: `tests/block-form.test.ts` for `fromDraft` / `toDraft`.

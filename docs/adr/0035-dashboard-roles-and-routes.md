@@ -2,7 +2,7 @@
 
 - **Status:** Accepted
 - **Date:** 2026-11-28
-- **Spec:** §2 (Scope), §3 (UI decision), §5 (diagram), §6 (Environment variables), §7 (Block, Folder layout), §10 (Dev panel), §11 (UI spec), §16
+- **Spec:** §2 (Scope), §3 (UI decision), §5 (diagram), §6 (Environment variables), §7 (Block, Folder layout), §10 (Dev panel), §11 (UI spec), §13 (Demo script), §16
 
 ## Context
 
@@ -385,6 +385,28 @@ Part of the edit page redesign ([ADR 0038](0038-edit-blocks-with-form-fields.md)
 
 **Process note.** As with the other redesigns, the code came first during the live review. The edit page itself is covered by the walk-through (decision 16).
 
+### Dashboard lists redesign (confirmed by the user on 2026-11-29)
+
+In the same manual UI review the user redesigned the problem list on the coordinator's Drafts card (`app/components/draft-card.tsx`), the R9 display for moment 1.
+
+1. **Messages only.** Each problem shows only its lint message. The rule pill ("R1") and the field path (`expires_on`) are gone from this card.
+2. **Grouped by review sheet section.** Each message sits under the section its field belongs to, using the sheet's own section list (`SHEET_SECTIONS` and `sectionOfField` in `app/components/block-words.ts`):
+   - `goal` and `done_when.*` → "Done when"; `items.*` → "What Hawk tracks"; `sources*` and `people_who_count` → "Where Hawk looks"; `check_times`, `stuck_after_days`, `stop_when` and `expires_on` → "Schedule"; and so on for Title, The request, Doesn't count, Alerts and Who sees it.
+   - A field no section shows (e.g. `version`) goes under "Other".
+   - Sections come in the review sheet's order, any other section after them. Within a section, reasons keep lint's order (`groupBySection`, pure).
+3. **Layout.** The review sheet's two-column `SheetSection` rows: the section title on the left, uppercase, and its problems on the right. `SheetSection` now also takes `as="h4"`, so these titles sit under the card's `h3`.
+4. **Each problem reads like a form's failed requirement:** a red ✕ and red text (`text-blocked`), like the user's reference.
+5. **H-002** (moment 1) shows four sections: Done when (the vague goal; the done rule names "website"), What Hawk tracks (item "apps" has 1 value), Where Hawk looks (5 sources; "mobile release" isn't a thread ID) and Schedule (`expires_on` missing, twice).
+6. **Messages unchanged.** The text is lint's own message. Some still name a field in code style (`expires_on`, `sources`, `items`); rewording lint's messages was out of scope.
+7. **Only the Drafts card changed.** The edit page and review page Checks cards still show rule, field and message: they use `LintReasonList` as before, and the Drafts card passes `messagesOnly`.
+8. **Demo note.** H-002 stays a draft in the demo: moment 1 shows it caught by lint. It can be corrected through the form (a corrected H-002 lints clean and parses), but once approved it is a second live block the demo story and walk-through don't expect, so Reset after (spec §13 Part 1 step 2).
+
+**What this replaces.** These earlier bullets stay as history:
+- The E and F pages, "Shared lint list": the Drafts card no longer shows each reason with its rule pill and field path. It shows the messages only, grouped by sheet section.
+- The flat list of reasons on the Drafts card, in lint's order. It is now one row per section, in the sheet's order.
+
+**Process note.** As with the other redesigns, the code came first during the live review. Tests: `tests/block-words.test.ts`, the `dashboard:` tests for `sectionOfField` and `groupBySection` (e.g. "dashboard: lint field %s belongs to the review sheet section %s", "dashboard: H-002's seven problems group into Done when, What Hawk tracks, Where Hawk looks and Schedule, in sheet order", "dashboard: within a section reasons keep lint's order, and an unknown section goes last", "dashboard: no reasons give no groups"). The card itself is covered by the walk-through (decision 16).
+
 ## Alternatives considered
 
 - **`request` as the card title:** it is the manager's exact words, stored once and never edited (R12), so the coordinator could not give the card a short label of their own.
@@ -396,7 +418,7 @@ Part of the edit page redesign ([ADR 0038](0038-edit-blocks-with-form-fields.md)
 
 ## Consequences
 
-- Spec: §2 (thread viewer in scope; Drafts), §3 (cookie, default Maya), §5 (diagram), §6 (`HAWK_STATE_DIR`, `HAWK_SEED_DIR`, exact `HAWK_DEMO`), §7 (`title`; M8 modules), §10 (Run until, shared `lib/dev.ts`, toasts, time format), §11 (sections, card, alerts, pages, routes, thread viewer, time format), §16 (draft blocks resolved; dry run cut).
+- Spec: §2 (thread viewer in scope; Drafts), §3 (cookie, default Maya), §5 (diagram), §6 (`HAWK_STATE_DIR`, `HAWK_SEED_DIR`, exact `HAWK_DEMO`), §7 (`title`; M8 modules), §10 (Run until, shared `lib/dev.ts`, toasts, time format), §11 (sections, card, alerts, pages, routes, thread viewer, time format, Drafts card lint problems), §13 (Part 1 step 2: H-002 stays a draft), §16 (draft blocks resolved; dry run cut).
 - Seed and schema change in batch T: `BlockSchema` gains `title`; every seed block and the v2 file gain one; test fixtures need one. `npm run verify` must still pass 17/17.
 - `readBlocks` gives `null` for H-002 (it fails `BlockSchema`), so the Drafts section needs the raw file to lint.
 - README (M9) says the switcher stands in for login.

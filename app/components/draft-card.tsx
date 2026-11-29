@@ -7,8 +7,10 @@ import type { Draft } from "@/lib/dashboard";
 
 // A draft on the coordinator's Drafts list (R9, moment 1): title, id, version
 // and how many lint problems; then, for a version the manager sent back, who
-// sent it back, when and why (R39); then every lint reason with its rule and
-// field; then "Edit block". The list is coordinator-only, so Edit always shows.
+// sent it back, when and why (R39); then every lint problem as a red ✕ line,
+// grouped by review sheet section in the sheet's two-column rows (dashboard
+// lists redesign); then "Edit block". The list is coordinator-only, so Edit
+// always shows.
 
 const Divider = () => <hr className="border-0 border-t border-dashed border-line" />;
 
@@ -43,7 +45,7 @@ export function DraftCard({ draft }: { draft: Draft }) {
       {count > 0 ? (
         <>
           <Divider />
-          <LintReasonList reasons={draft.reasons} />
+          <LintReasonList reasons={draft.reasons} messagesOnly />
         </>
       ) : null}
       <Divider />

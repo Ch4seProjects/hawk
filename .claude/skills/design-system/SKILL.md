@@ -100,7 +100,7 @@ Borders, dividers, numbering, badges and labels appear only when they carry mean
 - One action keeps one name through the whole flow (button, confirmation, history entry).
 - Plain words, active voice, sentence case.
 - **Empty states** say what it means and what happens next, e.g. "Nothing needs you today. Next check Tue 17 Nov 13:00."
-- **Errors** say what to do, e.g. lint reasons tell the coordinator which field to fix (R9).
+- **Errors** say what to do, e.g. lint reasons tell the coordinator what to fix: by section, as red ✕ lines, on the Drafts card; by rule and field on the edit and review pages (R9). A refused save's error sits at the far left of the Save row.
 
 ## 7. Accessibility floor
 - Contrast: text **≥ 4.5:1**; UI parts (borders that carry meaning, focus ring, pill edges) **≥ 3:1**. Re-check every token pair when the direction changes.

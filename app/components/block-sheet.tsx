@@ -32,7 +32,7 @@ export function SheetSection({
   title: string;
   children: ReactNode;
   id?: string;
-  as?: "h2" | "h3";
+  as?: "h2" | "h3" | "h4";
 }) {
   return (
     <section

@@ -243,10 +243,7 @@ export function EditForm({
   people,
   threads,
   intro,
-  nextVersion,
 }: {
-  /** The version saving creates, for the hint beside Save. */
-  nextVersion: number;
   blockId: string;
   /** The starting draft's JSON (the latest version as the next draft, or the Wednesday edit). */
   initialJson: string;
@@ -532,15 +529,13 @@ export function EditForm({
         </div>
       </div>
 
-      {/* Save sits last, bottom right, always in view. */}
+      {/* Save sits last, bottom right, always in view; a refusal shows at the far left of the same row. */}
       <div className="flex shrink-0 flex-wrap items-center justify-end gap-3">
         {state?.ok === false ? (
-          <p role="alert" className="max-w-prose text-body font-medium text-blocked">{`Not saved: ${state.error ?? "unknown error"}`}</p>
+          <p role="alert" className="mr-auto max-w-prose text-body font-medium text-blocked">{`Not saved: ${state.error ?? "unknown error"}`}</p>
         ) : null}
-        {/* The hint is plain text; only "Saving…" is announced. */}
-        <span className="text-meta text-ink-muted">
-          {pending ? null : `Saves v${nextVersion}; the manager approves it before Hawk uses it.`}
-          <span aria-live="polite">{pending ? "Saving…" : ""}</span>
+        <span aria-live="polite" className="text-meta text-ink-muted">
+          {pending ? "Saving…" : ""}
         </span>
         <button type="submit" disabled={pending} className={primaryButton}>
           Save new version

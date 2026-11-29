@@ -69,7 +69,6 @@ export default async function EditPage({ params, searchParams }: PageProps<"/blo
         nowIso={toSgtIso(ctx.now)}
         people={ctx.people}
         threads={loadThreads(ctx)}
-        nextVersion={next}
         intro={
           // Only when there is something to say: the manager's send-back reason (R39), or that
           // the form holds the demo's prepared Wednesday change. The meta line already names the versions.
