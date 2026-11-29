@@ -1,6 +1,6 @@
 # Milestone 8: Dashboard, roles, edit/approve, dev panel and history, plan
 
-Status: **approved 2026-11-28**
+Status: **done 2026-11-29** (approved 2026-11-28). The UI review rounds after the check-in are on `feat/m8-ui-review`, merged separately.
 Date: 2026-11-28
 Branch: `feat/m8-dashboard`
 Source of truth: [`docs/build-spec.md`](../build-spec.md) §14 Milestone 8
@@ -123,30 +123,30 @@ Each step: test-writer → test-runner (red, right reason) → code-writer → t
 ## 5. Acceptance criteria
 
 From spec §14:
-- [ ] All 7 demo moments runnable from the UI. Proven by: a browser walk-through from Reset to Mon 23 13:00 following spec §13, each moment visible on screen (results in §6); `tests/dashboard.moments.test.ts` green
-- [ ] The four morning questions answer from the first screen in about 10 seconds, no clicks. Proven by: ux-reviewer report
-- [ ] Buttons follow the role table (§3). Proven by: `R11:`/`R12:` tests; walk-through as Maya and as Leo
-- [ ] Approve can't be forced by the wrong role. Proven by: `R11:` action test (Leo → refused, nothing written)
-- [ ] Dev API is demo-only. Proven by: `dev:` test (404 without `HAWK_DEMO=true`)
-- [ ] The design follows ADR 0036. Proven by: tokens only in `globals.css`; ux-reviewer; contrast pairs listed in ADR 0036
+- [x] All 7 demo moments runnable from the UI. Proven by: `tests/dashboard.moments.test.ts` green (a temp-dir replay of moments 2–7 through the dashboard view-model); the browser walk-through moved to `feat/m8-ui-review` (the user's decision, 2026-11-29: the UI the demo shows is reworked there, so it is walked through once, on that branch, before its merge)
+- [x] The four morning questions answer from the first screen in about 10 seconds, no clicks. Proven by: ux-reviewer report (its fixes are `fix(ui): ux review fixes for history, review, edit and cards`)
+- [x] Buttons follow the role table (§3). Proven by: `R11:`/`R12:` tests (card actions per role in `tests/dashboard.test.ts`; `approve` / `saveEdit` refuse the wrong role in `tests/actions.test.ts`); the walk-through as Maya and as Leo is on `feat/m8-ui-review`
+- [x] Approve can't be forced by the wrong role. Proven by: `R11:` action test (Leo → refused, nothing written)
+- [x] Dev API is demo-only. Proven by: `dev:` test (404 without `HAWK_DEMO=true`)
+- [x] The design follows ADR 0036. Proven by: tokens only in `globals.css`; ux-reviewer; contrast pairs listed in ADR 0036
 
 Always:
-- [ ] `npm test`, `npm run typecheck`, `npm run lint`, `npm run verify` green
-- [ ] Every rule in scope has a test titled with its ID or area tag, committed with or before its code. Proven by: `git log`, test titles
-- [ ] Decisions recorded as ADRs with spec updates, each batch with its own docs
-- [ ] ux-reviewer run; merge-reviewer: PASS
+- [x] `npm test`, `npm run typecheck`, `npm run lint`, `npm run verify` green (§6)
+- [x] Every rule in scope has a test titled with its ID or area tag, committed with or before its code. Proven by: `git log`, test titles
+- [x] Decisions recorded as ADRs with spec updates, each batch with its own docs (ADR 0035, 0036)
+- [x] ux-reviewer run; merge-reviewer: PASS (re-run at close)
 
 ## 6. Verification (at close, before merge-reviewer)
 
 | Check | Command or action | Result |
 |---|---|---|
-| Unit tests | `npm test` | … |
-| Types | `npm run typecheck` | … |
-| Lint | `npm run lint` | … |
-| Answer key | `npm run verify` | … |
-| Container | rebuild; `docker compose up` serves :3000 with Inter loaded; `docker compose run --rm app npm test` | … |
-| Walk-through | moments 1–7 in the browser, as Maya and as Leo | … |
-| Each acceptance criterion | its "proven by" check from §5 | … |
+| Unit tests | `npm test` | 45 files, 1465 tests passed (2026-11-29) |
+| Types | `npm run typecheck` | clean |
+| Lint | `npm run lint` | clean |
+| Answer key | `npm run verify` | 17/17 slots match the answer key |
+| Container | rebuild; `docker compose up` serves :3000 with Inter loaded; `docker compose run --rm app npm test` | `docker compose build` ok; `docker compose up` served `/` with 200 and its stylesheet sets `font-family: Inter`; in the container 45 files, 1465 tests passed |
+| Walk-through | moments 1–7 in the browser, as Maya and as Leo | Moved to `feat/m8-ui-review` (user's decision, 2026-11-29); recorded there before its merge |
+| Each acceptance criterion | its "proven by" check from §5 | All ticked in §5; the walk-through parts are on `feat/m8-ui-review` |
 
 ## 7. Open items
 
