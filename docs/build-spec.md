@@ -981,6 +981,7 @@ All resolved on 2026-11-27 (Milestone 0).
 - Real Slack read-only integration with a scoped bot token
 - Real scheduler + alert delivery (Slack DM/email) with the same dedupe rules
 - Evals for the reader prompt (answer key as a regression suite on every prompt/model change)
+- Record the prompt version (e.g. `reader.v2`) with each check run, as ADR 0007 intends; deferred in M7 ([ADR 0039](adr/0039-real-reader-settings.md))
 - Dry run before approval: preview what a draft version would record and alert, saving nothing (cut in M8, [ADR 0035](adr/0035-dashboard-roles-and-routes.md))
 - AI suggests a block `title`, a human approves it (M8 has the coordinator write it, [ADR 0035](adr/0035-dashboard-roles-and-routes.md))
 

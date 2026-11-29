@@ -1,6 +1,6 @@
 # Milestone 7: Real AI reader, plan
 
-Status: **in progress**: approved 2026-11-29 (the user confirmed the brief's eight leans: "go with the leans, proceed with M7"); B–D committed in `56f547a`; E (live run, prompt v2) done on 2026-11-29: 16/17 with one explained difference (ADR 0039); container check and merge-reviewer to do
+Status: **done 2026-11-29** (approved 2026-11-29: the user confirmed the brief's eight leans, "go with the leans, proceed with M7"; live run 16/17 with one explained difference, ADR 0039; merge-reviewer PASS; check-in 2026-11-29: the user kept the M11 difference as explained, deferred recording the prompt version per check run (ADR 0007 note, spec §16) and kept Docker on mock; merged to `main` with `--no-ff`)
 Date: 2026-11-29
 Branch: `feat/m7-real-reader`
 Source of truth: [`docs/build-spec.md`](../build-spec.md) §14 Milestone 7
@@ -73,7 +73,7 @@ Dependencies: `@anthropic-ai/sdk` 1.14.0 (official Anthropic SDK; the real reade
 | A | — | this plan | `docs: plan milestone 7 real reader` |
 | B1 | `R18:` request holds only `AiInput` content; `R19:` text in delimiters, prompt says data; `R1:` no `tools` in `tests/ai.real.test.ts` | `lib/ai/real.ts`, `prompts/reader.v1.md` | `feat(ai): real reader with claude sonnet` |
 | B2 | `R20:` refusal → output failing `ReadingsSchema`; non-JSON → same; JSON passed through raw. `R21:` client error rejects | `lib/ai/real.ts` | (same) |
-| C | `R20`/ADR 0008: `selectReader` real with key → `LlmReader`, without key → clear error; options `timeout 20000`, `maxRetries 2`; check/verify no longer say "M7" | `lib/ai/index.ts`, `.env.example` | `feat(ai): select the real reader` |
+| C | `R20`/ADR 0008: `selectReader` real with key → `LlmReader`, without key → clear error; options `timeout 20000`, `maxRetries 2`; check/verify no longer say "M7" | `lib/ai/index.ts` (`.env.example` already listed both variables) | `feat(ai): select the real reader` |
 | D | `usage:` reader sums usage; check and verify print one usage line only for a real reader | `lib/ai/real.ts`, `lib/check-cli.ts`, `lib/verify.ts` | `feat(cli): token usage line` |
 | E | — | live run; prompt v2 if needed; ADR 0039 result; spec | `docs: record the real reader run` |
 
@@ -96,9 +96,9 @@ Also:
 
 Always:
 - [x] `npm test`, `npm run typecheck`, `npm run lint`, `npm run verify` green — see §6
-- [ ] Every rule in scope has a test titled with its ID, committed with or before its code — proven by: `git log` order, test titles
-- [ ] Decisions recorded as ADRs with spec updates
-- [ ] merge-reviewer: PASS
+- [x] Every rule in scope has a test titled with its ID, committed with or before its code — proven by: `git log` order, test titles (merge-reviewer)
+- [x] Decisions recorded as ADRs with spec updates — ADR 0039; spec §6, §7, §9, §10, §12, §14, §16
+- [x] merge-reviewer: PASS (2026-11-29, no must-fix; nits applied)
 
 ## 6. Verification (at close, before merge-reviewer)
 
@@ -115,4 +115,4 @@ Always:
 ## 7. Open items
 
 - Container check done 2026-11-29 (§6).
-- merge-reviewer, then merge with the user's approval.
+- merge-reviewer PASS; nits applied (selection tests retagged `reader:`, ADR 0007 note, plan ticks).

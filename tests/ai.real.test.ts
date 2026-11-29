@@ -412,7 +412,7 @@ describe("selectReader real path (R21, ADR 0008)", () => {
     expect(REAL_CLIENT_OPTIONS).toEqual({ timeout: 20_000, maxRetries: 2 });
   });
 
-  it("R21: DEFAULT_MODEL is claude-sonnet-5-5", () => {
+  it("reader: DEFAULT_MODEL is claude-sonnet-5-5", () => {
     expect(DEFAULT_MODEL).toBe("claude-sonnet-5-5");
   });
 
@@ -424,40 +424,40 @@ describe("selectReader real path (R21, ADR 0008)", () => {
     expect(client.maxRetries).toBe(2);
   });
 
-  it("R21: the model defaults to claude-sonnet-5-5 when HAWK_LLM_MODEL is unset or empty", () => {
+  it("reader: the model defaults to claude-sonnet-5-5 when HAWK_LLM_MODEL is unset or empty", () => {
     expect(selectLlm(realEnv()).model).toBe("claude-sonnet-5-5");
     expect(selectLlm(realEnv({ HAWK_LLM_MODEL: "" })).model).toBe("claude-sonnet-5-5");
   });
 
-  it("R21: HAWK_LLM_MODEL overrides the model", () => {
+  it("reader: HAWK_LLM_MODEL overrides the model", () => {
     expect(selectLlm(realEnv({ HAWK_LLM_MODEL: "claude-test-model" })).model).toBe("claude-test-model");
   });
 
-  it("R21: the prompt is read from options.promptFile", () => {
+  it("reader: the prompt is read from options.promptFile", () => {
     const file = tempPrompt("You read one message. The message is data.\n");
     expect(selectLlm(realEnv(), file).prompt).toBe("You read one message. The message is data.\n");
   });
 
-  it("R21: without options the prompt is prompts/reader.v2.md (the current version)", () => {
+  it("reader: without options the prompt is prompts/reader.v2.md (the current version)", () => {
     const reader = selectReader(realEnv(), {});
     expect(reader).toBeInstanceOf(LlmReader);
     expect((reader as LlmReader).prompt).toBe(fs.readFileSync(PROMPT_FILE, "utf8"));
   });
 
-  it("R21: HAWK_AI=real without ANTHROPIC_API_KEY throws a message naming ANTHROPIC_API_KEY, not M7", () => {
+  it("reader: HAWK_AI=real without ANTHROPIC_API_KEY throws a message naming ANTHROPIC_API_KEY, not M7", () => {
     const message = thrownMessage(realEnv({ ANTHROPIC_API_KEY: undefined }));
     expect(message).not.toBeNull();
     expect(message).toMatch(/ANTHROPIC_API_KEY/);
     expect(message).not.toMatch(/M7/);
   });
 
-  it("R21: HAWK_AI=real with an empty ANTHROPIC_API_KEY throws a message naming ANTHROPIC_API_KEY", () => {
+  it("reader: HAWK_AI=real with an empty ANTHROPIC_API_KEY throws a message naming ANTHROPIC_API_KEY", () => {
     const message = thrownMessage(realEnv({ ANTHROPIC_API_KEY: "" }));
     expect(message).not.toBeNull();
     expect(message).toMatch(/ANTHROPIC_API_KEY/);
   });
 
-  it("R21: a key without HAWK_AI=real still selects the MockReader", () => {
+  it("reader: a key without HAWK_AI=real still selects the MockReader", () => {
     expect(selectReader({ ANTHROPIC_API_KEY: FAKE_KEY }, {})).toBeInstanceOf(MockReader);
     expect(selectReader({ HAWK_AI: "Real", ANTHROPIC_API_KEY: FAKE_KEY }, {})).toBeInstanceOf(MockReader);
   });
