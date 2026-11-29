@@ -13,6 +13,7 @@ Milestone 8 makes all seven demo moments clickable at `http://localhost:3000`. T
 1. **Drafts.** A *Drafts* section shows `draft` versions with their lint reasons, to the coordinator only. H-002 shows all seven reasons (R9, moment 1).
 2. **Viewer.** A `hawk_viewer` cookie (`u_maya` or `u_leo`), set by the "Viewing as" switcher and read on the server. No cookie means **Maya (manager)**. The switcher stands in for login.
 3. **Edit.** `/blocks/[id]/edit` (coordinator) is a JSON textarea prefilled with the latest version. A "Load Wednesday edit" button fills it from `data/seed/versions/H-001.v2.json`. Saving calls `proposeVersion`; lint reasons are shown but not required (R12).
+   - *Superseded in part by [ADR 0038](0038-edit-blocks-with-form-fields.md) (edit page redesign, 2026-11-29): the JSON textarea is replaced by form fields that mirror the review sheet. "Load Wednesday edit" moved to the edit page's dev panel row (see "Page-level dev panel" below). Saving still calls `proposeVersion` with lint not required.*
 4. **Review.** `/blocks/[id]/review/[version]` (manager) shows a field-by-field list of changed fields against the version before it. Arrays show added and removed entries. v1 vs v2 lists only `sources` (T-103 removed) and `not_counted` (one line added). v1 has no earlier version, so its page shows the JSON and "Lint: no problems" instead of a diff (demo Part 1 step 4).
 5. **Approve.** One confirm modal, a native `<dialog>`: "Approve v2? v1 will stop." It calls `approveVersion` with the viewer, which refuses anyone but a manager (R11). Everything else is a page.
 6. **Run check now** on a card is the same action as the dev panel's "Run next check".
@@ -124,6 +125,7 @@ Milestone 8 makes all seven demo moments clickable at `http://localhost:3000`. T
 
 - **Loaders:** `app/page-data.ts` is the one place these pages read files. `loadPageContext(env, cwd, viewerCookie)` gives the seed and state folders, people, the viewer (`viewerFrom`, so unknown means Maya), the "Viewing as" options and `now` from the clock. `loadHistoryPage`, `loadThreadPage`, `loadEditPage` and `loadReviewPage` build on it. `app/dashboard-data.ts` now exports `readBlockEntries`, `readHistories` and `viewerOptions` for reuse.
 - **Page frame:** `PageShell` has the dashboard's header (wordmark, Viewing as, simulated time) without the dev panel. Then "Back to dashboard", the page title and one meta line (e.g. "H-001 · v2 · in review").
+  - *Amended by the page-level dev panel (2026-11-29, see below): `PageShell` shows a dev panel row when the page passes its own tools (`devPanel`); today only the edit page does.*
 - **Wrong role:** the edit page (not the coordinator) and the review page (not the manager) show a short notice instead of the form: "Only the coordinator can edit blocks. Switch 'Viewing as' …" / "Only the manager can approve. …". No disabled controls. The Server Actions still check the role.
 - **History page:**
   - 404 when no version of the id parses (an unknown id, or only an invalid draft such as H-002).
@@ -140,6 +142,7 @@ Milestone 8 makes all seven demo moments clickable at `http://localhost:3000`. T
 - **Edit page (changes decision 3):**
   - The textarea starts from the latest version made into the next draft: `version` = latest + 1, `status` `in_review`, `approved_by`, `approved_at` and `stop_reason` null, key order kept. It is only a starting point; `proposeVersion` still checks everything on save.
   - "Load Wednesday edit" is a plain link to `/blocks/[id]/edit?load=wednesday`, so it works without JavaScript. It shows only when the seed has a prepared edit for that block. Once loaded, a "Start from vN instead" link goes back.
+    - *Amended by the page-level dev panel (2026-11-29, see below): both links moved from the page into the edit page's dev panel row, shown only in demo mode, and `?load=wednesday` is ignored outside demo mode. The textarea itself became form fields ([ADR 0038](0038-edit-blocks-with-form-fields.md)).*
   - Meta "H-001 · latest v1 · this saves v2". 404 for a block with no version in state.
   - The form is controlled, so the coordinator's text survives a refused save. A refusal shows "Not saved: <error>" plus lint reasons if any (`role="alert"`).
   - On success: "Saved as vN, waiting for approval", the lint result, "The manager can approve it only once lint has no problems." when lint has problems, and links to the dashboard and history.
@@ -160,7 +163,7 @@ Milestone 8 makes all seven demo moments clickable at `http://localhost:3000`. T
 
 - **Run check now (refines decision 6):** shown only on a **live** card in demo mode (`runCheck = demo && status === "live"`, R10). A stopped card (moment 7) and v1 before its first approval don't offer it: there it could only fail with "no live block".
 - **Approve only when lint passes (refines the review page):** `loadReviewPage` returns `canApprove`: raw status `in_review` and no lint reasons at `now`. "Approve vN" shows only then. An in-review version with lint problems reads "Lint must pass before this can be approved." `approveVersion` still refuses on the server (R11).
-- **Wednesday edit only while it is ahead (refines the edit page):** "Load Wednesday edit" shows only while the prepared edit's `version` is greater than the latest version in state. Once v2 exists it is gone, and `?load=wednesday` falls back to the latest made into v3. Before this, saving it after v2 failed with "Wrong version".
+- **Wednesday edit only while it is ahead (refines the edit page):** "Load Wednesday edit" shows only while the prepared edit's `version` is greater than the latest version in state. Once v2 exists it is gone, and `?load=wednesday` falls back to the latest made into v3. Before this, saving it after v2 failed with "Wrong version". *Amended by the page-level dev panel (2026-11-29, see below): the link is in the edit page's dev panel row, demo mode only.*
 - **Plain words in History:** a reason shows a plain sentence, then the raw code in small text (`reasonText` in `app/components/format.ts`):
   - `quote_not_found`: "The quote is not in the message word for word."
   - `author_not_counted`: "The author is not one of the people who count for this block."
@@ -173,7 +176,7 @@ Milestone 8 makes all seven demo moments clickable at `http://localhost:3000`. T
   - An unknown code shows with its underscores as spaces.
 - **Check status in History:** the check row reads `checkStatusText`: "ok: every source was read" or "partial: a source was blocked or an AI call failed; unread messages are tried again next check".
 - **Lint messages:** backticked parts render as `<code>` (`codeParts`), so no literal backticks show (R9).
-- **Small fixes:** the edit page says "status in review", not "in_review". The late chip has its own class, `metaChipLate`, instead of `text-late` layered over `text-ink-muted`. The "AI read" and "Code decided" boxes in the timeline are `<div>`s, not labelled `<section>` landmarks.
+- **Small fixes:** the edit page says "status in review", not "in_review" (*amended by [ADR 0038](0038-edit-blocks-with-form-fields.md), 2026-11-29: the edit page no longer shows this text; the "Starting from vN" box is gone and the meta line names the versions*). The late chip has its own class, `metaChipLate`, instead of `text-late` layered over `text-ink-muted`. The "AI read" and "Code decided" boxes in the timeline are `<div>`s, not labelled `<section>` landmarks.
 - **Tests:** `tests/page-data.test.ts` (R11 `canApprove`, R12 Wednesday edit), `tests/format.test.ts` (reason sentences, check status, R9 `codeParts`) and 4 Run check now tests in `tests/dashboard.test.ts`.
 
 **Open for the check-in:** demo Part 1 step 3 ("v1 lint passes", as Leo) has no coordinator screen, because the review page is manager-only. Where Latest alerts sits at phone width (to check in the walk-through). The approve dialog's width at 375px. A "Back to history" link on the thread page.
@@ -365,6 +368,22 @@ In the same manual UI review the user redesigned each message row of the thread 
 - The one meta line above each message's text, "M02 · Kim Lee · Mon 16 Nov 10:02 · Linked message". The author now sits above the text beside the avatar, and the id and date sit at the top right.
 
 **Process note.** As before, the code came first during the live review. This is a layout change only: `buildThreadView` and its tests are unchanged. The page itself is covered by the walk-through (decision 16).
+
+### Page-level dev panel (confirmed by the user on 2026-11-29)
+
+Part of the edit page redesign ([ADR 0038](0038-edit-blocks-with-form-fields.md), which records the form itself). The dev panel shows only on pages that use it, with only that page's tools:
+
+1. **Dashboard:** Run next check, Skip next check, Run until…, Reset (unchanged).
+2. **Edit page:** a dev panel row in the header, shown in demo mode to the coordinator when the block has a prepared edit that is still ahead of state. It holds **Load Wednesday edit**, or **Start from vN instead** once it is loaded (e.g. "Start from v1 instead"). Both are plain links, as before. Both were removed from the page body.
+3. **History, review and thread pages:** no dev panel.
+4. **Demo only:** `?load=wednesday` is honoured only in demo mode (`isDemo`), because the Wednesday edit is demo scaffolding (spec §13). Outside demo mode the edit page starts from the latest version made into the next draft.
+5. **Mechanism:** `PageShell` (`app/components/page-shell.tsx`) gains an optional `devPanel` prop. When it is set, the header gets a second row, `DevPanelRow`, starting with `DevPanelLabel` ("Dev panel"). Without it, there is no row.
+
+**What this replaces.** These earlier bullets stay as history:
+- Decision 3 and the E and F pages: "Load Wednesday edit" and "Start from vN instead" as links on the edit page itself, shown in any mode.
+- The E and F pages, "Page frame": every page but the dashboard had no dev panel.
+
+**Process note.** As with the other redesigns, the code came first during the live review. The edit page itself is covered by the walk-through (decision 16).
 
 ## Alternatives considered
 

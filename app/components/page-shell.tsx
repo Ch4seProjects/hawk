@@ -7,7 +7,7 @@ import { ViewerSwitcher } from "@/app/components/viewer-switcher";
 import { toSgtIso } from "@/lib/sgt";
 
 // The frame of every page but the dashboard (spec §11): the same header as the
-// dashboard (wordmark, "Viewing as", simulated time) without the dev panel,
+// dashboard (wordmark, "Viewing as", simulated time), plus the page's own dev panel row when it passes `devPanel` (only the edit page does),
 // then a "Back to dashboard" link, the page title and its meta line.
 
 export function PageShell({
@@ -17,8 +17,11 @@ export function PageShell({
   title,
   meta,
   fill = false,
+  devPanel,
   children,
 }: {
+  /** Demo tools for this page only (e.g. the edit page's "Load Wednesday edit"), shown as the header's dev panel row; omit for none. */
+  devPanel?: ReactNode;
   /**
    * From the `sm` breakpoint, the page is exactly the window's height and does not
    * scroll; one child region scrolls inside instead (the History timeline, the
@@ -53,6 +56,7 @@ export function PageShell({
             </time>
           </p>
         </div>
+        {devPanel === undefined ? null : <DevPanelRow>{devPanel}</DevPanelRow>}
       </header>
 
       <main className={`mx-auto flex w-full max-w-6xl flex-col gap-6 px-4 py-6 sm:px-6 ${fill ? "sm:min-h-0 sm:flex-1" : ""}`}>
@@ -72,6 +76,21 @@ export function PageShell({
     </div>
   );
 }
+
+/**
+ * The dev panel row under a header (demo only): a quiet toolbar with the
+ * "Dev panel" label, holding only the tools the current page uses (ADR 0035).
+ */
+export function DevPanelRow({ children }: { children: ReactNode }) {
+  return (
+    <div className="border-t border-line">
+      <div className="mx-auto flex w-full max-w-6xl flex-wrap items-center gap-2 px-4 py-2 sm:px-6">{children}</div>
+    </div>
+  );
+}
+
+/** The "Dev panel" label at the start of a dev panel row. */
+export const DevPanelLabel = () => <span className="text-meta font-medium text-ink-muted">Dev panel</span>;
 
 /** A short "only the X can do this" message in place of a page's form (spec §3; hidden, not disabled). */
 export function RoleNotice({ children }: { children: ReactNode }) {

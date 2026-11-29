@@ -24,7 +24,7 @@ export type SaveEditInput = {
   viewerId: string;
   /** The block being edited; the draft's `id` must match it. */
   blockId: string;
-  /** The textarea's JSON text. */
+  /** The draft JSON the edit form posts. */
   json: string;
   now: Date;
 };
@@ -166,7 +166,7 @@ const VERSION_FILE = /^(.+)\.v([1-9]\d*)\.json$/;
 /**
  * The prepared Wednesday edit for `blockId`: the highest
  * `<seedDir>/versions/<blockId>.v<N>.json`, as 2-space JSON text for the edit
- * textarea. Throws a plain Error if the block has none or it is not JSON.
+ * form. Throws a plain Error if the block has none or it is not JSON.
  */
 export function loadWednesdayEdit(seedDir: string, blockId: string): string {
   const dir = path.join(seedDir, SEED_VERSIONS);

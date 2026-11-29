@@ -74,6 +74,11 @@ export function loadHistoryPage(ctx: PageContext, blockId: string): HistoryView 
   });
 }
 
+/** The chat's threads (names and access), for the edit form's "Where Hawk looks". */
+export function loadThreads(ctx: PageContext): Thread[] {
+  return loadChat(ctx.seedDir).threads;
+}
+
 /** The thread viewer's view: messages up to `now`, or forbidden, or not found. */
 export function loadThreadPage(ctx: PageContext, threadId: string): ThreadView {
   return buildThreadView({ threadId, chat: loadChat(ctx.seedDir), people: ctx.people, now: ctx.now });
@@ -84,7 +89,7 @@ export type EditPageData = {
   latest: number;
   /** The latest version's title, or null if it has none. */
   title: string | null;
-  /** The textarea's starting JSON. */
+  /** The edit form's starting draft, as JSON. */
   json: string;
   /** Where `json` came from. */
   source: "latest" | "wednesday";
@@ -120,7 +125,7 @@ function isAhead(json: string, latest: number): boolean {
 
 /**
  * The edit page's data, or null for a block with no version in state. With
- * `load` = "wednesday" and a prepared edit in the seed that is ahead of state, the textarea starts
+ * `load` = "wednesday" and a prepared edit in the seed that is ahead of state, the form starts
  * from it (`loadWednesdayEdit`); otherwise from the latest version as the next draft.
  */
 export function loadEditPage(ctx: PageContext, blockId: string, load: string | undefined): EditPageData | null {
