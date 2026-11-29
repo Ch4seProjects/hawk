@@ -1,49 +1,84 @@
 @import "tailwindcss";
 
 /*
- * Design tokens: baseline v1 (see .claude/skills/design-system/SKILL.md).
- * Colours are PLACEHOLDERS until the design direction (a reference site) is set.
- * Colour is never the only signal: every state pill also shows its text label.
+ * Design tokens (design-system skill v2, ADR 0036). Components use only these
+ * utilities (bg-…, text-…, border-…, rounded-…); no hex values anywhere else.
+ * Colour is never the only signal: every pill, badge and late mark also says it in words.
  */
 @theme {
   /* Surfaces and text */
+  --color-page: #f9f9f9;
+  --color-well: #eeeeee;
+  --color-card: #ffffff;
   --color-surface: #ffffff;
-  --color-ink: #171717;
-  --color-ink-muted: #525252;
-  --color-line: #e5e5e5;
+  --color-line: #e2e2e2;
+  --color-ink: #1c1c1f;
+  --color-ink-muted: #6b6b70;
 
-  /* Item states (text colour on a tinted background, WCAG AA) */
-  --color-state-not-recorded: #525252;
-  --color-state-not-recorded-bg: #f5f5f5;
-  --color-state-in-review: #1d4ed8;
-  --color-state-in-review-bg: #dbeafe;
-  --color-state-link-only: #6d28d9;
-  --color-state-link-only-bg: #ede9fe;
-  --color-state-access-ready: #0f766e;
-  --color-state-access-ready-bg: #ccfbf1;
-  --color-state-claimed: #b45309;
-  --color-state-claimed-bg: #fef3c7;
-  --color-state-confirmed: #15803d;
-  --color-state-confirmed-bg: #dcfce7;
+  /* Item states: dark text on a pastel fill of the same hue (contrast in ADR 0036) */
+  --color-state-not-recorded: #55555a;
+  --color-state-not-recorded-bg: #eeeeee;
+  --color-state-in-review: #1f5fd1;
+  --color-state-in-review-bg: #e3eeff;
+  --color-state-link-only: #136f70;
+  --color-state-link-only-bg: #ddf5f5;
+  --color-state-access-ready: #4322c9;
+  --color-state-access-ready-bg: #e9e4fd;
+  --color-state-claimed: #8a5300;
+  --color-state-claimed-bg: #fff1d6;
+  --color-state-confirmed: #1d7a3e;
+  --color-state-confirmed-bg: #ddf5e4;
 
-  /* Signals */
-  --color-late: #b91c1c;
-  --color-blocked: #b91c1c;
-  --color-blocked-bg: #fee2e2;
+  /* Signals. Late text only on white (4.8; 4.2 on the well). */
+  --color-late: #d92d20;
+  --color-blocked: #b42318;
+  --color-blocked-bg: #fde4e2;
+  --color-waiting: #9c1fa3;
+  --color-waiting-bg: #fbe3fc;
 
-  /* The three lists */
-  --color-list-attention: #b45309;
-  --color-list-watching: #1d4ed8;
-  --color-list-stopped: #525252;
+  /* Section dots: always beside the written list name */
+  --color-list-attention: #f5a524;
+  --color-list-watching: #418cff;
+  --color-list-stopped: #9a9aa0;
+  --color-list-drafts: #5432ee;
 
-  /* Keyboard focus ring (>= 3:1 against surface) */
-  --color-focus: #1d4ed8;
+  /* Reference accents: dots, bars and fills only, never text */
+  --color-accent-blue: #418cff;
+  --color-accent-violet: #5432ee;
+  --color-accent-teal: #69d7d8;
+  --color-accent-magenta: #ea5dee;
+
+  /* Keyboard focus ring (5.5 on page, 5.0 on well) */
+  --color-focus: #1f5fd1;
+
+  /* Type scale roles (rem at a 16px root: 12, 14, 15, 13, 20px) */
+  --text-meta: 0.75rem;
+  --text-meta--line-height: 1rem;
+  --text-body: 0.875rem;
+  --text-body--line-height: 1.25rem;
+  --text-card-title: 0.9375rem;
+  --text-card-title--line-height: 1.25rem;
+  --text-card-title--font-weight: 600;
+  --text-list-heading: 0.8125rem;
+  --text-list-heading--line-height: 1.125rem;
+  --text-list-heading--font-weight: 600;
+  --text-page-title: 1.25rem;
+  --text-page-title--line-height: 1.75rem;
+  --text-page-title--font-weight: 600;
+
+  /* Radius: cards 12px, wells 14px; pills, chips and buttons use rounded-full */
+  --radius-card: 0.75rem;
+  --radius-well: 0.875rem;
+}
+
+/* Inter from next/font/google (app/layout.tsx sets --font-inter on <html>) */
+@theme inline {
+  --font-sans: var(--font-inter, ui-sans-serif), ui-sans-serif, system-ui, sans-serif;
 }
 
 body {
-  background: var(--color-surface);
+  background-color: var(--color-page);
   color: var(--color-ink);
-  font-family: ui-sans-serif, system-ui, sans-serif;
 }
 
 /* Visible keyboard focus on every interactive element */

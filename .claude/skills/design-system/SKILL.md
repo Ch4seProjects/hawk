@@ -7,32 +7,59 @@ paths:
 
 # Hawk design system (baseline v1)
 
-**Status:** baseline v1. This file holds **practice** (how to build good UI), not **direction** (how it looks). The brief values correct rules and a clear screen over polish: keep the UI plain, dense and readable.
+**Status:** v2 (design direction set in M8, [ADR 0036](../../../docs/adr/0036-design-direction.md)). This file holds **practice** (how to build good UI) and the **direction** (how it looks). The brief values correct rules and a clear screen over polish: keep the UI plain, dense and readable.
 
 Practice rules are adapted from Anthropic's `frontend-design` skill and the `ui-ux-pro-max` pre-delivery checklist, filtered to what fits a data-dense dashboard. Neither is installed.
 
-## Design direction: pending
+## Design direction (ADR 0036)
 
-The visual direction (palette, fonts, type sizes, spacing, radius, shadows) will be taken from a **reference website** the user provides. Until then, the colours in `app/globals.css` are **placeholders**.
+Taken from two user-chosen references (a dense issue-tracker board and a SaaS board UI); their images stay outside the repo. We copy the **system**, not the sites: no logos, names, imagery or copy.
 
-When the reference arrives:
-- Copy its **system** (tokens), not the site: no logos, brand names, imagery or copy.
-- Fonts must be licensed for us to use; otherwise use the closest open font. Loading a font is a dependency: ask first.
-- Map its palette onto Hawk's semantic tokens below. Derive the six state colours from it and re-check contrast (see Accessibility floor).
-- Take its tokens, not its layouts: Hawk's dashboard stays dense.
-- Record it as an ADR and update this file and `globals.css` together.
+- **Layout:** stacked, full-width sections top to bottom: *Needs attention*, *Watching*, *Stopped*, then *Drafts* (coordinator only). Each section is a soft grey **well** (`bg-well`, radius 14px) with a header row: coloured dot, name, count (e.g. "Needs attention · 1"), and a one-line empty state when empty. No sidebar, no columns, no drag handles.
+- **Cards:** white (`bg-card`), 1px `border-line`, radius 12px, no shadow (or the faintest), padding 16px. Inside, **dashed** dividers (`border-dashed border-line`) separate header → item pills → what changed and proof → meta chips → actions.
+- **Meta chips** (last checked, version, "no change for N days", source badges): small outlined chips, `border-line`, white fill, `text-meta`, optional 14px icon. The late chip's text is `text-late` and says "late".
+- **Pills** (item states, waiting badge): fully round, pastel fill + dark text of the same hue, with the label always written out.
+- **Buttons:** fully round, 32px tall. Primary (one per screen: **Approve**) = `bg-ink text-white`; secondary = white with `border-line`. Icons 16px beside the label.
+- **Header:** "Hawk" wordmark (text only), "Viewing as" switcher, simulated time, then the dev panel row (demo only) as a quiet toolbar.
+- **Alerts:** a "Latest alerts" list (newest 5) under the header; toasts stack in the **bottom-right**, white card with a left accent bar in the alert's colour, a close button, newest on top.
+- **Font:** Inter via `next/font/google` (part of Next; approved 2026-11-28), applied on `<html>`; fallback `ui-sans-serif, system-ui, sans-serif`.
+- **Icons:** only `app/components/icons.tsx` (Lucide, ISC notice in the file; approved 2026-11-28). Add an icon by copying its SVG paths from `lucide-static` with the same structure; never add an icon package.
 
 ## Tokens
 Defined once in `app/globals.css` under `@theme`. Use the generated utilities (`bg-…`, `text-…`, `border-…`); never hard-code hex values or raw sizes in components. Add or change tokens only in `globals.css`.
 
-| Purpose | Tokens → utilities |
-|---|---|
-| Surface and text | `surface`, `ink`, `ink-muted`, `line` → `bg-surface`, `text-ink`, `text-ink-muted`, `border-line` |
-| Item state pill | `state-<value>` (text) + `state-<value>-bg` (fill) for `not-recorded`, `in-review`, `link-only`, `access-ready`, `claimed`, `confirmed` → e.g. `bg-state-claimed-bg text-state-claimed` |
-| Late check | `late` → `text-late` |
-| Blocked source | `blocked`, `blocked-bg` → `bg-blocked-bg text-blocked` |
-| List headings | `list-attention`, `list-watching`, `list-stopped` |
-| Focus ring | `focus` → applied globally to `:focus-visible` in `globals.css` |
+| Purpose | Token: value → utility | Contrast |
+|---|---|---|
+| Page background | `page` `#F9F9F9` → `bg-page` | |
+| Section well | `well` `#EEEEEE` → `bg-well` | |
+| Card | `card` `#FFFFFF` → `bg-card` (also `surface`) | |
+| Lines | `line` `#E2E2E2` → `border-line` (decorative only) | |
+| Ink | `ink` `#1C1C1F` → `text-ink` | 16.2 on page, 14.7 on well |
+| Muted | `ink-muted` `#6B6B70` → `text-ink-muted` | 5.3 on card, 5.0 on page, 4.6 on well |
+| `not_recorded` | `state-not-recorded` `#55555A` on `-bg` `#EEEEEE` | 6.4 |
+| `in_review` | `state-in-review` `#1F5FD1` on `-bg` `#E3EEFF` | 5.0 |
+| `link_only` | `state-link-only` `#136F70` on `-bg` `#DDF5F5` | 5.2 |
+| `access_ready` | `state-access-ready` `#4322C9` on `-bg` `#E9E4FD` | 7.4 |
+| `claimed` (warning) | `state-claimed` `#8A5300` on `-bg` `#FFF1D6` | 5.7 |
+| `confirmed` (success) | `state-confirmed` `#1D7A3E` on `-bg` `#DDF5E4` | 4.7 |
+| Late | `late` `#D92D20` → `text-late`, **on white only** (4.8; only 4.2 on the well) | 4.8 |
+| Blocked badge | `blocked` `#B42318` on `blocked-bg` `#FDE4E2` | 5.4 |
+| Waiting badge (magenta) | `waiting` `#9C1FA3` on `waiting-bg` `#FBE3FC` | 5.6 |
+| Section dots | `list-attention` `#F5A524` · `list-watching` `#418CFF` · `list-stopped` `#9A9AA0` · `list-drafts` `#5432EE` (dots only, always beside the written name) | n/a |
+| Accents (reference) | `accent-blue` `#418CFF`, `accent-violet` `#5432EE`, `accent-teal` `#69D7D8`, `accent-magenta` `#EA5DEE`: **dots, bars and fills only, never text** (blue 3.3, teal 1.7, magenta 2.9 on white) | |
+| Focus ring | `focus` `#1F5FD1`, global `:focus-visible` | 5.5 on page, 5.0 on well |
+
+**Type scale** (roles as `@theme` font-size tokens → `text-meta` etc.):
+
+| Role | Size / line height | Weight |
+|---|---|---|
+| `meta` | 12px / 16px | 400 (500 in chips) |
+| `body` | 14px / 20px | 400 |
+| `card-title` | 15px / 20px | 600 |
+| `list-heading` | 13px / 18px | 600 |
+| `page-title` | 20px / 28px | 600 |
+
+**Radius:** cards 12px, wells 14px, pills, chips and buttons fully round. **Spacing:** 4px grid; card padding 16px; gaps 8px inside cards, 12px between cards, 24px between sections.
 
 ## 1. Design plan before UI code
 Before writing any component (M8), write a short plan in the milestone plan:
@@ -46,13 +73,13 @@ Review the plan against the spec before building. Change anything that is decora
 - **Colour is never the only signal.** Every pill shows its text label; "late" and "blocked" are written out, not just red.
 - State labels in the UI: `not recorded`, `in review`, `link only`, `access ready`, `claimed`, `confirmed` (lowercase words, no underscores). Untracked values read exactly **"not recorded"** (R34).
 - `claimed` always shows "no proof" plus the last proven value.
-- **Times:** `Tue 17 Nov, 13:00`, formatted with `Intl.DateTimeFormat` and `timeZone: "Asia/Singapore"`; never rely on the browser or server timezone (ADR 0010). The simulated time comes from the clock, never real time.
+- **Times:** `Tue 17 Nov 13:00` (the R37 format, no comma), formatted with `Intl.DateTimeFormat` and `timeZone: "Asia/Singapore"`; never rely on the browser or server timezone (ADR 0010). The view-model hands over ISO `+08:00` strings; format them in one shared helper. The simulated time comes from the clock, never real time.
 - **Proof** always shows the exact quote (in quotation marks), author name, time and a link (`/threads/T-101#M02`).
-- **Layout:** one page; Needs attention first, then Watching, then Stopped. Cards are scannable top to bottom: id, title, version, status → item pills → what changed → proof → last checked → actions.
+- **Layout:** stacked sections; Needs attention first, then Watching, then Stopped, then Drafts (coordinator only). Cards are scannable top to bottom: title, id, version, status → item pills → what changed → proof → last checked and badges → actions.
 - **Roles:** only render buttons the current role may use (spec §3); hidden, not disabled.
 
 ## 3. Typography practice
-- Use a **named type scale**: roles `meta`, `body`, `card-title`, `list-heading`, `page-title`. Components use the role, never a raw size. Role values arrive with the design direction.
+- Use the **named type scale** above: roles `meta`, `body`, `card-title`, `list-heading`, `page-title`. Components use the role, never a raw size.
 - Times, counts and versions use `tabular-nums` so columns line up.
 - Prose (reasons, quotes, empty states) stays under about 80 characters per line.
 - Sentence case for headings, labels and buttons.
@@ -69,7 +96,7 @@ Borders, dividers, numbering, badges and labels appear only when they carry mean
 - Buttons name the action from the user's view: "Approve v2", "Run next check", "Edit block". Not "Submit" or "OK".
 - One action keeps one name through the whole flow (button, confirmation, history entry).
 - Plain words, active voice, sentence case.
-- **Empty states** say what it means and what happens next, e.g. "Nothing needs you today. Next check Tue 17 Nov, 13:00."
+- **Empty states** say what it means and what happens next, e.g. "Nothing needs you today. Next check Tue 17 Nov 13:00."
 - **Errors** say what to do, e.g. lint reasons tell the coordinator which field to fix (R9).
 
 ## 7. Accessibility floor
@@ -90,4 +117,4 @@ Borders, dividers, numbering, badges and labels appear only when they carry mean
 Then hand off to **ux-reviewer**.
 
 ## Dependencies
-No UI libraries (component kits, icon packs, fonts, animation libraries) without asking the user first; Tailwind utilities only.
+No UI libraries (component kits, icon packs, fonts, animation libraries) without asking the user first; Tailwind utilities only. Approved on 2026-11-28 (ADR 0036): Inter via `next/font/google`, and Lucide icons copied into `app/components/icons.tsx`. Nothing else.

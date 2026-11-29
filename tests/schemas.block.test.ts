@@ -25,6 +25,7 @@ const h001 = (): Obj => ({
   approved_by: null,
   approved_at: null,
   visible_to: ["u_maya", "u_leo"],
+  title: "Mobile apps test readiness",
   goal: "Maya has confirmed in the thread that she can log in and test both the iPhone and Android builds.",
   not_counted: [
     "build submitted for store or beta review",
@@ -100,6 +101,7 @@ const BLOCK_FIELDS = [
   "approved_by",
   "approved_at",
   "visible_to",
+  "title",
   "goal",
   "not_counted",
   "sources",
@@ -453,6 +455,71 @@ describe("BlockSchema checks shape only, not R2–R8 semantics (ADR 0023)", () =
       }),
     );
     expect(result.success).toBe(true);
+  });
+});
+
+// Plan milestone 8 decision 11: a required `title`, 1–60 characters, written by
+// the coordinator and approved with the block. Lint R1–R8 are unchanged.
+describe("BlockSchema title", () => {
+  it("schema: rejects a block with no title", () => {
+    const result = BlockSchema.safeParse(omit(h001(), "title"));
+    expect(result.success).toBe(false);
+    expect(issuePaths(result)).toContainEqual(["title"]);
+  });
+
+  it('schema: rejects title "" (at least 1 character)', () => {
+    const result = BlockSchema.safeParse(block({ title: "" }));
+    expect(result.success).toBe(false);
+    expect(issuePaths(result)).toContainEqual(["title"]);
+  });
+
+  it("schema: rejects a 61-character title (at most 60)", () => {
+    const title = "a".repeat(61);
+    expect(title).toHaveLength(61);
+    const result = BlockSchema.safeParse(block({ title }));
+    expect(result.success).toBe(false);
+    expect(issuePaths(result)).toContainEqual(["title"]);
+  });
+
+  it("schema: accepts a 1-character title and returns it unchanged", () => {
+    const result = BlockSchema.safeParse(block({ title: "A" }));
+    expect(result.success).toBe(true);
+    expect(result.data?.title).toBe("A");
+  });
+
+  it("schema: accepts a 60-character title and returns it unchanged", () => {
+    const title = "b".repeat(60);
+    expect(title).toHaveLength(60);
+    const result = BlockSchema.safeParse(block({ title }));
+    expect(result.success).toBe(true);
+    expect(result.data?.title).toBe(title);
+  });
+
+  // Confirmed by the user at the M8 check-in (2026-11-29): a blank title is no title.
+  it.each([
+    ["one space", " "],
+    ["spaces", "   "],
+    ["a tab and a newline", "\t\n"],
+  ])("schema: rejects a title that is only whitespace (%s)", (_label, title) => {
+    const result = BlockSchema.safeParse(block({ title }));
+    expect(result.success).toBe(false);
+    expect(issuePaths(result)).toContainEqual(["title"]);
+  });
+
+  it("schema: accepts a title with text and surrounding spaces, and returns it unchanged", () => {
+    const result = BlockSchema.safeParse(block({ title: " Apps follow-up " }));
+    expect(result.success).toBe(true);
+    expect(result.data?.title).toBe(" Apps follow-up ");
+  });
+
+  it.each([
+    ["a number", 7],
+    ["null", null],
+    ["a list", ["Mobile apps test readiness"]],
+  ])("schema: rejects title as %s (must be a string)", (_label, title) => {
+    const result = BlockSchema.safeParse(block({ title }));
+    expect(result.success).toBe(false);
+    expect(issuePaths(result)).toContainEqual(["title"]);
   });
 });
 

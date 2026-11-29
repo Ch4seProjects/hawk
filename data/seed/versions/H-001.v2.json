@@ -10,6 +10,7 @@
     "u_maya",
     "u_leo"
   ],
+  "title": "Mobile apps test readiness",
   "goal": "Maya has confirmed in the thread that she can log in and test both the iPhone and Android builds.",
   "not_counted": [
     "build submitted for store or beta review",

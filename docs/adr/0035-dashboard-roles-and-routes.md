@@ -1,0 +1,207 @@
+# 0035. Dashboard, roles, routes and actions
+
+- **Status:** Accepted
+- **Date:** 2026-11-28
+- **Spec:** §2 (Scope), §3 (UI decision), §5 (diagram), §6 (Environment variables), §7 (Block, Folder layout), §10 (Dev panel), §11 (UI spec), §16
+
+## Context
+
+Milestone 8 makes all seven demo moments clickable at `http://localhost:3000`. This ADR records decisions 1–7 and 9–19 of the [M8 plan](../plans/milestone-8-dashboard.md) §2; the look (decision 8) is [ADR 0036](0036-design-direction.md). The spec left gaps. A block had no title for the card. §11 had no place for alerts. The thread viewer was in the §7 layout but not in §11. "Run until…" had no input. §16 left open where the H-002 draft shows and whether to build a dry run. M8 adds no engine rules: code still decides (hard rule 1), and the screen only shows the engine's results and gates the buttons. All decisions below were confirmed by the user on 2026-11-28.
+
+## Decision
+
+1. **Drafts.** A *Drafts* section shows `draft` versions with their lint reasons, to the coordinator only. H-002 shows all seven reasons (R9, moment 1).
+2. **Viewer.** A `hawk_viewer` cookie (`u_maya` or `u_leo`), set by the "Viewing as" switcher and read on the server. No cookie means **Maya (manager)**. The switcher stands in for login.
+3. **Edit.** `/blocks/[id]/edit` (coordinator) is a JSON textarea prefilled with the latest version. A "Load Wednesday edit" button fills it from `data/seed/versions/H-001.v2.json`. Saving calls `proposeVersion`; lint reasons are shown but not required (R12).
+4. **Review.** `/blocks/[id]/review/[version]` (manager) shows a field-by-field list of changed fields against the version before it. Arrays show added and removed entries. v1 vs v2 lists only `sources` (T-103 removed) and `not_counted` (one line added). v1 has no earlier version, so its page shows the JSON and "Lint: no problems" instead of a diff (demo Part 1 step 4).
+5. **Approve.** One confirm modal, a native `<dialog>`: "Approve v2? v1 will stop." It calls `approveVersion` with the viewer, which refuses anyone but a manager (R11). Everything else is a page.
+6. **Run check now** on a card is the same action as the dev panel's "Run next check".
+7. **Run until…** is a select of upcoming check slots. Built last in the dev-panel batch.
+8. **Dry run** is cut. It is named in the write-up's "what I'd build next".
+9. **Raw AI output** is on the history page. Each observation shows the AI's item, value and quote next to code's verdict and reason (demo Part 2, Mon 13:00).
+10. **Title.** A new required Block field, `title`, 1–60 characters and not only whitespace (the whitespace rule was added at the check-in). The coordinator writes it next to `goal`; the manager approves it with the rest of the block. Seed: H-001 v1 and v2 "Mobile apps test readiness", H-002 "Apps follow-up". Lint R1–R8 do not change and H-002 still gets seven reasons. A missing title fails `BlockSchema`, which `proposeVersion` and `approveVersion` both parse. So a draft without a valid title is refused when it is saved (`proposeVersion` parses `BlockSchema`), not by lint; R1 is unchanged (decided while writing batch A; confirmed by the user on 2026-11-29).
+11. **Alerts.** An alert is the message Hawk would send the watcher (R36–R37 text). The action you just clicked shows its new alerts as **toasts in the bottom-right**, one per alert, each dismissable. A **"Latest alerts"** list near the top shows the newest 5. Both show only alerts the viewer may see (R38). The full list is on the history page.
+12. **Proof links** open a thread viewer, `/threads/[id]`: messages up to the simulated `now`, the linked message highlighted (e.g. `/threads/T-101#M02`). A forbidden thread (T-103) shows "Hawk can't read this thread" and no messages.
+13. **Routes:** `/` dashboard · `/blocks/[id]` history · `/blocks/[id]/edit` · `/blocks/[id]/review/[version]` · `/threads/[id]`.
+14. **Buttons** are Server Actions (`app/actions.ts`) that call plain functions in `lib/actions.ts` (`saveEdit`, `approve`, viewer lookup; role checks first) and `lib/dev.ts` (`runNext`, `skipNext`, `runUntil`, `reset`). The spec's `POST /api/dev/step` and `/api/dev/reset` are thin Route Handlers over the same `lib/dev.ts`, 404 unless `HAWK_DEMO=true`. Each dev step takes time from the clock file and returns the new alerts the viewer may see, for the toasts (Mon 09:00 → one `source_blocked`).
+15. **What changed** comes from history observations: the latest observation that changed the item's stored value (old → new, its quote, author, time, link). **Last proven value** for a `claimed` item is its latest stored value that wasn't `claimed`, or "not recorded". At Tue 13:00 that is iPhone `in_review` and Android `link_only`.
+16. **UI testing** adds no dependency: Vitest on the view-model (`lib/dashboard.ts`, `lib/diff.ts`) and the server logic (`lib/dev.ts`, `lib/actions.ts`), the ux-reviewer, and a browser walk-through of all seven moments. No diff library either.
+
+### Decided while writing batch A; confirmed by the user on 2026-11-29
+
+- **Viewer fallback:** a missing, unknown or invalid `hawk_viewer` value means Maya.
+- **Unknown thread:** `/threads/[id]` for a thread not in `threads.json` (e.g. H-002's `T-104`) shows "This thread was not found in the chat" and no messages, matching the `not_found` reason.
+- **Confirm text:** approving with no live version (v1): "Approve v1? It will go live." With a live version: "Approve vN? vM will stop." (e.g. "Approve v2? v1 will stop.").
+- **Run check now** moves the clock and runs every live block, like Run next. The demo has one.
+- **Time format:** every UI time uses the R37 format, e.g. "Tue 17 Nov 13:00" (no comma), in `Asia/Singapore`.
+- **Scope:** the thread viewer moves from §2 "Stretch" into scope. §2 item 7 and the §5 diagram name the coordinator-only Drafts section next to the three lists.
+
+### Decided during batch B (confirmed by the user on 2026-11-29)
+
+- **API:** `buildDashboard(input: { blocks: { file, block, raw }[]; histories; people; now; viewerId; demo }): DashboardView` in `lib/dashboard.ts`. It is pure. Every time it returns is a +08:00 ISO string. `LATEST_ALERTS = 5`.
+- **Card version:** one card per block id, built from the highest `live` version; else the highest `stopped`; else the highest `in_review`. `draft` and `paused` versions never make a card. **Known gap:** nothing in this build sets `paused`, and the spec doesn't say how a paused block shows.
+- **Waiting and approve** come from the highest `in_review` version, including v1 before its first approval. A stopped card can still carry them, but it stays in Stopped.
+- **Stopped cards** are never late, stuck or given a blocked badge. Late and stuck are computed only for `live` cards with `approved_at`.
+- **Blocked badges** come from the last check's `blocked_sources`, kept only if the card's version still lists the source. So v2 drops T-103 and the badge goes at Wed 13:00, right after approval (R17). Badge order: blocked, then waiting.
+- **Last check** is the latest by `at`, across all versions. **Last change** (for stuck) is the latest item `since`, including items a newer version dropped; else `approved_at`. This is the same rule `lib/verify.ts` uses.
+- **What changed** is the latest `accepted` or `downgraded_to_claimed` observation whose stored value differs from the item's previous value, among the items the card shows. `from` and `to` show `not_recorded` as "not recorded". **Last proven** for a `claimed` item is its latest stored value that wasn't `claimed`, from those same observations; else "not recorded".
+- **Item proof** comes from the item's stored proof: quote, author name, time, link. It is left out for `claimed` items (they get "no proof") and when there is no proof.
+- **Alerts:** R38 uses the card version's `visible_to`. A history alert has no version field, so the version is derived: through `observation_ref` to that observation's `block_version` (preferring the observation for the same item); else the check at the same `at`; else the trailing "Block vN." of the R37 text; else null. Newest first; ties keep history order.
+- **Order:** cards are sorted by block id within each list. Drafts take id and version from the raw JSON (falling back to the file name, e.g. `H-002.v1.json`), title null if missing, sorted by id then version. Their reasons are `lintBlock(raw, { now, people })`. Coordinator only.
+- **Unknown viewer:** `buildDashboard` throws on a viewer not in `people`. The "unknown means Maya" fallback lives in the cookie layer (`viewerFrom`, batch C).
+
+### Decided during batch C (confirmed by the user on 2026-11-29)
+
+- **No live block:** Run next, Skip and Run until refuse with "no live block" and change nothing. Before v1 is approved, moving the clock would push the Mon 09:00 moment to 13:00. After done, there is nothing left to run.
+- **Next slot:** the earliest `nextSlot(check_times, clock)` across live blocks, strictly after the clock. From Mon 10:00 it is Mon 13:00.
+- **Run until:** runs every slot <= until and leaves the clock at the last slot run, not at until (until Tue 16:00 stops at Tue 13:00). If until is before the next slot, it runs nothing. When the block finishes, it stops quietly (done at Mon 23 13:00).
+- **Skip:** clock to the next slot + 30 min (Mon 09:30). It writes only the clock.
+- **Reset:** the seed is restored and the clock is set to `SIM_START`.
+- **Step result:** each step returns `{ now, ran, newAlerts }`. `newAlerts` holds only the alerts this step appended, in history order, kept only if the viewer is in the block's `visible_to` (R38). These feed the toasts.
+- **`upcomingSlots`** (the Run until select): slots strictly after the clock, 15 by default (one week of H-001 slots, Mon 09:00 to Fri 17:00). Empty when nothing is live.
+- **API:** `POST /api/dev/step { action: "run" | "skip" | "until", until? }` and `POST /api/dev/reset`.
+  - 404 unless `HAWK_DEMO` is exactly `"true"`, read on each request (`TRUE` and `1` are 404).
+  - 400 for an unknown or missing action, a missing or invalid `until` (it must be a `+08:00` timestamp), or a body that isn't JSON.
+  - 409 `{ error }` for a refused step; 200 with the step JSON.
+  - The viewer comes from the `hawk_viewer` cookie.
+- **New env vars:** `HAWK_STATE_DIR` (default `data/state`) and `HAWK_SEED_DIR` (default `data/seed`), resolved from the working directory. They are mainly for tests; the app uses the defaults.
+- **`saveEdit`:** coordinator only. It refuses JSON that doesn't parse and an `id` that isn't the block being edited. `proposeVersion` errors (wrong version, request changed, missing title) come back as `ok: false` with their message. Lint reasons are returned even when lint fails. Nothing is written on a refusal. Order: role, JSON parse, id check, `proposeVersion`, then lint on the raw draft.
+- **`approve`:** manager only, checked before `approveVersion` (which checks again). `approveVersion` errors (lint fails, no such version, not in review) come back as `ok: false`. Nothing is written on a refusal.
+- **`viewerFrom`:** only people with `uses_hawk: true` count. Anything else (no cookie, empty, `u_raj`, `u_kim`, garbage) means Maya. It throws if `people` has no `u_maya`. `VIEWER_COOKIE = "hawk_viewer"` and `DEFAULT_VIEWER_ID = "u_maya"` are in `lib/actions.ts`.
+- **`loadWednesdayEdit`:** reads the highest `<seed>/versions/<id>.v<N>.json` (for H-001, `H-001.v2.json`) and returns it as pretty JSON. It throws for a block without one (H-002). No schema check: it is a draft, and saving checks it.
+- **`lib/app-env.ts` (new):** `appDirs(env, cwd)` gives the seed and state folders from `HAWK_SEED_DIR` and `HAWK_STATE_DIR` (an empty value counts as unset). `isDemo(env)` is `HAWK_DEMO === "true"`. `appReader(env, cwd)` is `selectReader` with `fixtures/readings.json`. `appDevContext(env, cwd, viewerCookie)` builds a `DevContext`. The routes use it now; the batch D Server Actions will too.
+- **One "live" rule:** `liveBlocks(stateDir)` is taken out of `runCheck` and exported from `lib/worker.ts`. The dev panel and the worker use the same function.
+- **Refusals:** "no live block" is a `NoLiveBlockError` (a subclass of `Error`). The step route turns only that into 409; any other error is not caught and becomes a 500.
+- **R38 for steps:** alerts are kept by the `visible_to` of the version that ran, read before the run, per block. `runUntil` does this per slot, so a version approved mid-way uses its own `visible_to`.
+- **Clock on a failed run:** the clock is written to the slot before `runCheck`, as `npm run check` does. A run that throws leaves the clock moved.
+- **Strict step body:** extra keys give 400 (`{ action: "run", until }` too). `until` is allowed only with `"until"` and must be a `+08:00` timestamp.
+- **No reader for reset:** `reset` and `upcomingSlots` need no reader or viewer, so the reset route works under `HAWK_AI=real` without fixtures or a key.
+- **Cookie in routes:** the routes read `hawk_viewer` from the `Cookie` header (`cookieValue` in `lib/actions.ts`), because Next's `cookies()` throws outside a Next request, e.g. in the route tests.
+
+### Decided during batch D (confirmed by the user on 2026-11-29)
+
+- **Viewing as:** two submit buttons with `aria-pressed`, not a select, so it works without JavaScript. `setViewerAction` sets `hawk_viewer` with `path=/`, `httpOnly`, `sameSite=lax` and no expiry (session only).
+- **Dev steps:** one Server Action, `devStepAction` (`step` = `run`, `skip`, `until` or `reset`). One `useActionState` over it is shared by the dev panel, every card's Run check now and the toasts.
+  - A `NoLiveBlockError` refusal shows inline (`role="alert"`) beside the control that ran it (the form's `source`: `panel` or the block id).
+  - With demo off the action refuses inline: "The dev panel is off: it needs HAWK_DEMO=true." The routes still give 404.
+  - While a step runs, the dev buttons are disabled and "Running…" shows.
+  - The Run until select and button are hidden when there are no upcoming slots.
+- **Toasts:** only the last step's alerts; a new step replaces them. Newest on top. Each closes after 8 s, paused while the pointer or focus is on them. Header "Type · block id · time" (e.g. "Source blocked · H-001 · " and the alert's time), then the R37 text; `role="status"`.
+- **Card evidence:** what changed first. Then each other item with stored proof gets its own line: label, state and proof line (the changed item's proof is not repeated). Each `claimed` item gets "no proof · last proven: X". With no change: "No change recorded yet." Quotes are in curly quotes (“…”). The proof link text is "Proof: " plus the message id (e.g. "Proof: M02"). A stopped status reads with its reason, e.g. "stopped (done)". A draft with a null title reads "Untitled draft". A card never checked shows "Not checked yet".
+- **Empty states**, one line per section:
+  - Latest alerts: "No alerts yet."
+  - Needs attention: "Nothing needs you right now." plus " Next check <time>." when an upcoming slot exists.
+  - Watching: "No block is running quietly. Live blocks with nothing to act on show here."
+  - Stopped: "No block has stopped. Blocks move here when done, expired or replaced."
+  - Drafts: "No drafts. A draft shows here with its lint problems."
+- **Approve:** `approveAction` revalidates `/` and redirects to `/` on success. `saveEditAction` revalidates `/` and stays on the page.
+- **Time format:** `sgtTime`, exported from `lib/alerts.ts`, is the single time formatter (R37 format); `app/components/format.ts` re-exports it as `formatTime`.
+- **Files:** `app/actions.ts` (`"use server"`: `setViewerAction`, `devStepAction`, `saveEditAction`, `approveAction`); `app/action-types.ts` (`DevActionState`, `INITIAL_DEV_STATE`, `ActionResult`; apart because a `"use server"` file may export only async functions); `app/dashboard-data.ts` (`loadDashboard`: reads the files and clock, calls `buildDashboard` and `upcomingSlots`). `app/components/`: `block-card`, `dev-actions` (provider, dev panel, Run check now, toasts), `draft-card`, `format`, `icons`, `latest-alerts`, `section`, `ui`, `viewer-switcher`.
+
+**Open for the check-in:** R37 alert text shows raw values with underscores ("in_review → claimed"), while cards say "in review". Changing it would change alert texts that M5 tests pin, so it is left as is for now.
+
+### Decided during batches E and F logic (confirmed by the user on 2026-11-29)
+
+`lib/history-view.ts` (`buildHistoryView`, `buildThreadView`) and `lib/diff.ts` (`diffBlocks`) are pure. They share `nameOf`, `cardVersion`, `alertVersion`, `findViewer` and `seesAlerts` with `lib/dashboard.ts`.
+
+- **Timeline:** oldest first by instant. Ties go check, observation, alert, missed, then history order. Observations sit at their message time, so M02 (Mon 10:02) comes before the Mon 13:00 check that read it.
+- **Times:** +08:00 ISO strings.
+- **Alert version:** the same derivation as the dashboard (`alertVersion`).
+- **Missed entry:** `at` is the slot; `recordedAt` is `detected_at`. `version` is set only when a check at `detected_at` exists (the Thu 13:00 miss: recorded Thu 17:00, version 2).
+- **R38:** only alerts are filtered. Checks, observations and missed entries are shown to every Hawk user.
+- **Unknown viewer and unknown blockId throw.** The history page checks first and calls `notFound()` for a 404. `now` is accepted but unused: the history only holds what has happened by `now`.
+- **Title and `visible_to`** come from the version the dashboard card uses (`cardVersion`). If no version makes a card (only `draft` or `paused`), the highest parsed version is used.
+- **Thread view:** messages with `timestamp <= now`, sorted by timestamp then id. This is a local copy of the reader's R15 sort, so `lib/reader.ts` keeps exactly its three runtime exports (R16). A forbidden thread gives `{ kind: "forbidden", name }` and never any messages (M04 is never shown). A thread not in `threads.json` gives `not_found`.
+- **Diff (`diffBlocks(older, newer)`):**
+  - Ignores lifecycle fields (`version`, `status`, `approved_by`, `approved_at`, `stop_reason`).
+  - An array gives one `list` entry: added in the newer block's order, removed in the older block's order.
+  - `items` is reported per item as `items.<name>`, with `from` null for an added item and `to` null for a removed one.
+  - Any other changed field, nested objects included, gives one `changed` entry.
+  - Field order comes from `BlockSchema`'s shape.
+  - **Known gap:** a list that is only reordered gives no entry. R15 reads sources in first-listed order, so a reorder-only edit to `sources` would not show in the review diff. The demo's edit adds and removes, so it is not affected.
+
+### Decided during the E and F pages (confirmed by the user on 2026-11-29)
+
+- **Loaders:** `app/page-data.ts` is the one place these pages read files. `loadPageContext(env, cwd, viewerCookie)` gives the seed and state folders, people, the viewer (`viewerFrom`, so unknown means Maya), the "Viewing as" options and `now` from the clock. `loadHistoryPage`, `loadThreadPage`, `loadEditPage` and `loadReviewPage` build on it. `app/dashboard-data.ts` now exports `readBlockEntries`, `readHistories` and `viewerOptions` for reuse.
+- **Page frame:** `PageShell` has the dashboard's header (wordmark, Viewing as, simulated time) without the dev panel. Then "Back to dashboard", the page title and one meta line (e.g. "H-001 · v2 · in review").
+- **Wrong role:** the edit page (not the coordinator) and the review page (not the manager) show a short notice instead of the form: "Only the coordinator can edit blocks. Switch 'Viewing as' …" / "Only the manager can approve. …". No disabled controls. The Server Actions still check the role.
+- **History page:**
+  - 404 when no version of the id parses (an unknown id, or only an invalid draft such as H-002).
+  - Title is the history view's title; meta "H-001 · history". Empty timeline: "No checks have run yet. …".
+  - Each observation shows two boxes. "AI read": item, value, quote; or "No valid reading: the AI output failed the schema." when all three are null. "Code decided": a verdict pill with the verdict written out, "· did not count" for rejected, duplicate and unclear, the reason and the stored value.
+  - Check rows list blocked sources ("Source T-103 blocked"). Missed rows show "Check missed: <slot>" and "Recorded at <time>".
+- **Proof links** are plain `<a>` (a full page load), not Next `<Link>`, on cards and in the timeline. So the thread page's CSS `:target` highlight applies on arrival.
+- **Thread viewer:**
+  - The linked message is highlighted with CSS `:target`: a left accent border plus the text "· Linked message", so it is not colour only. No JavaScript.
+  - Meta "T-101 · messages up to <now>". No messages by `now`: "No messages in this thread by <now>."
+  - Not found: the title is the id, then "This thread was not found in the chat. Hawk has no messages to show for it."
+  - Forbidden: "Hawk can't read this thread (forbidden), so no messages are shown."
+- **Edit page (changes decision 3):**
+  - The textarea starts from the latest version made into the next draft: `version` = latest + 1, `status` `in_review`, `approved_by`, `approved_at` and `stop_reason` null, key order kept. It is only a starting point; `proposeVersion` still checks everything on save.
+  - "Load Wednesday edit" is a plain link to `/blocks/[id]/edit?load=wednesday`, so it works without JavaScript. It shows only when the seed has a prepared edit for that block. Once loaded, a "Start from vN instead" link goes back.
+  - Meta "H-001 · latest v1 · this saves v2". 404 for a block with no version in state.
+  - The form is controlled, so the coordinator's text survives a refused save. A refusal shows "Not saved: <error>" plus lint reasons if any (`role="alert"`).
+  - On success: "Saved as vN, waiting for approval", the lint result, "The manager can approve it only once lint has no problems." when lint has problems, and links to the dashboard and history.
+- **Review page (refines decision 4):**
+  - 404 when the version param is not a positive integer, or that block version is not in state.
+  - The diff is against the version it would replace. For a version `in_review`: the highest other `live` version. Otherwise, or with none live: the highest earlier parsed version.
+  - With nothing to compare (v1) it shows the whole JSON and "There is no earlier version to compare with, so here is the whole block."
+  - Lint runs at `now` on the raw JSON: "Lint: no problems" or "Lint: N problems" with each reason.
+  - "Approve vN" shows only for a version `in_review`. Any other status reads "This version is <status>. Only a version in review can be approved." The status text is "stopped (<reason>)" for a stopped version, else the card wording.
+  - No field changes: "No field changes apart from version and status."
+  - Diff rendering: list fields show "+ added" / "− removed" lines. `items.<name>` shows Before and After JSON ("No such item: this adds it." / "… removes it."). Other fields show Before and After values.
+- **Approve dialog:** a refusal from `approveAction` closes the dialog and shows "Not approved: <error>" beside the button (`role="alert"`). Success redirects to `/` (batch D).
+- **Shared lint list:** `LintReasonList` and `LintResult` (`app/components/lint-result.tsx`) are used by the Drafts card, the edit page and the review page.
+- **Files:** `app/page-data.ts`; `app/blocks/[id]/page.tsx`, `app/blocks/[id]/edit/page.tsx`, `app/blocks/[id]/review/[version]/page.tsx`, `app/threads/[id]/page.tsx`. `app/components/`: `page-shell`, `timeline`, `field-diff`, `edit-form`, `approve-dialog`, `lint-result`; `ArrowLeftIcon` in `icons`.
+- **Tests:** `tests/history-view.test.ts` gains "history: an unknown block id throws a plain Error naming the block". The pages themselves are covered by the ux-reviewer and the browser walk-through (decision 16), not unit tests.
+
+### Decided after the ux review (confirmed by the user on 2026-11-29)
+
+- **Run check now (refines decision 6):** shown only on a **live** card in demo mode (`runCheck = demo && status === "live"`, R10). A stopped card (moment 7) and v1 before its first approval don't offer it: there it could only fail with "no live block".
+- **Approve only when lint passes (refines the review page):** `loadReviewPage` returns `canApprove`: raw status `in_review` and no lint reasons at `now`. "Approve vN" shows only then. An in-review version with lint problems reads "Lint must pass before this can be approved." `approveVersion` still refuses on the server (R11).
+- **Wednesday edit only while it is ahead (refines the edit page):** "Load Wednesday edit" shows only while the prepared edit's `version` is greater than the latest version in state. Once v2 exists it is gone, and `?load=wednesday` falls back to the latest made into v3. Before this, saving it after v2 failed with "Wrong version".
+- **Plain words in History:** a reason shows a plain sentence, then the raw code in small text (`reasonText` in `app/components/format.ts`):
+  - `quote_not_found`: "The quote is not in the message word for word."
+  - `author_not_counted`: "The author is not one of the people who count for this block."
+  - `value_not_allowed`: "The value is not one this item allows."
+  - `confirm_requires_manager`: "Only the manager can confirm this."
+  - `proof_missing`: "The message lacks the proof this value needs, and the item can't be claimed."
+  - `would_downgrade`: "A claim can't replace a value that was already proven."
+  - `confirmed_is_final`: "The item is already confirmed; confirmed is final."
+  - `invalid_ai_output`: "The AI output failed the schema, so nothing was read."
+  - An unknown code shows with its underscores as spaces.
+- **Check status in History:** the check row reads `checkStatusText`: "ok: every source was read" or "partial: a source was blocked or an AI call failed; unread messages are tried again next check".
+- **Lint messages:** backticked parts render as `<code>` (`codeParts`), so no literal backticks show (R9).
+- **Small fixes:** the edit page says "status in review", not "in_review". The late chip has its own class, `metaChipLate`, instead of `text-late` layered over `text-ink-muted`. The "AI read" and "Code decided" boxes in the timeline are `<div>`s, not labelled `<section>` landmarks.
+- **Tests:** `tests/page-data.test.ts` (R11 `canApprove`, R12 Wednesday edit), `tests/format.test.ts` (reason sentences, check status, R9 `codeParts`) and 4 Run check now tests in `tests/dashboard.test.ts`.
+
+**Open for the check-in:** demo Part 1 step 3 ("v1 lint passes", as Leo) has no coordinator screen, because the review page is manager-only. Where Latest alerts sits at phone width (to check in the walk-through). The approve dialog's width at 375px. A "Back to history" link on the thread page.
+
+### Milestone check-in (confirmed by the user on 2026-11-29)
+
+The user confirmed every section above marked "confirmed by the user on 2026-11-29", with these outcomes for the open points:
+
+- **Whitespace-only titles are rejected.** `BlockSchema`'s `title` has a refine: a title whose trim is empty fails, so `proposeVersion` refuses it on save. A title with text and surrounding spaces is kept unchanged. Tests: `tests/schemas.block.test.ts` ("rejects a title that is only whitespace").
+- **Alert text keeps raw values** ("in_review → claimed"). The R37 texts are pinned by M5 tests; the mismatch with the cards' "in review" goes in the write-up.
+- **Known gaps stay:** a list that is only reordered gives no diff entry, and a `paused` version never makes a card (nothing in this build sets `paused`).
+- **Edit page starts from the next draft** (changes decision 3, as recorded under "the E and F pages").
+- **Demo Part 1 step 3** ("v1 lint passes") is shown from Maya's review page; the roles stay as they are. The demo script (M9) says so.
+- **Walk-through items:** Latest alerts at phone width, the approve dialog at 375px and a "Back to history" link on the thread page are judged in the user's browser walk-through before the merge review.
+
+## Alternatives considered
+
+- **`request` as the card title:** it is the manager's exact words, stored once and never edited (R12), so the coordinator could not give the card a short label of their own.
+- **An AI-written title:** the AI only reads messages (hard rule 1), and blocks are hand-written in this build (§5). "AI suggests a title, a human approves it" goes in "what I'd build next".
+- **Modals for edit and review:** a JSON textarea and a diff need room, and a page has its own URL for the demo. The one modal guards the one action that can't be undone in the demo.
+- **Alerts only on the history page:** the watcher would not see an alert without opening history, so alerts would have no place on the first screen.
+- **Route Handlers only:** every button would need client-side fetch code. Server Actions keep the buttons as forms; the spec's API stays as a thin layer over the same functions.
+- **Dry-run preview on the review page:** not in the brief's build list or the seven moments, and the deadline is Sun 2026-11-29.
+
+## Consequences
+
+- Spec: §2 (thread viewer in scope; Drafts), §3 (cookie, default Maya), §5 (diagram), §6 (`HAWK_STATE_DIR`, `HAWK_SEED_DIR`, exact `HAWK_DEMO`), §7 (`title`; M8 modules), §10 (Run until, shared `lib/dev.ts`, toasts, time format), §11 (sections, card, alerts, pages, routes, thread viewer, time format), §16 (draft blocks resolved; dry run cut).
+- Seed and schema change in batch T: `BlockSchema` gains `title`; every seed block and the v2 file gain one; test fixtures need one. `npm run verify` must still pass 17/17.
+- `readBlocks` gives `null` for H-002 (it fails `BlockSchema`), so the Drafts section needs the raw file to lint.
+- README (M9) says the switcher stands in for login.
+- `.env.example` should list `HAWK_STATE_DIR` and `HAWK_SEED_DIR` (batch C).
+- Tests: `tests/dashboard.test.ts`, `tests/dashboard.moments.test.ts`, `tests/dev.test.ts`, `tests/dev.api.test.ts`, `tests/actions.test.ts`, `tests/history-view.test.ts`, `tests/diff.test.ts`, `tests/page-data.test.ts`, `tests/format.test.ts`, plus title tests in `tests/schemas.block.test.ts` and the seed tests.

@@ -90,6 +90,11 @@ describe("seed: data/seed/versions/H-001.v2.json", () => {
     expect(v2.expires_on).toBe(v1.expires_on);
   });
 
+  it('seed: v2 has title "Mobile apps test readiness", the same as v1 (plan M8 decision 11)', () => {
+    expect((readV2Raw() as Record<string, unknown>).title).toBe("Mobile apps test readiness");
+    expect(loadV2().title).toBe(loadV1().title);
+  });
+
   it("seed: v2 is H-001 version 2, in_review, with no approval and no stop reason", () => {
     const v2 = loadV2();
     expect(v2.id).toBe("H-001");

@@ -1,39 +1,103 @@
-import { connection } from "next/server";
+import { cookies } from "next/headers";
+import { loadDashboard } from "@/app/dashboard-data";
+import { BlockCard } from "@/app/components/block-card";
+import { DevActionsProvider, DevPanel, Toasts } from "@/app/components/dev-actions";
+import { DraftCard } from "@/app/components/draft-card";
+import { formatTime } from "@/app/components/format";
+import { ClockIcon } from "@/app/components/icons";
+import { LatestAlerts } from "@/app/components/latest-alerts";
+import { Section } from "@/app/components/section";
+import { ViewerSwitcher } from "@/app/components/viewer-switcher";
+import { VIEWER_COOKIE } from "@/lib/actions";
 
-// Milestone 0 placeholder. The real dashboard (three lists of cards) arrives in Milestone 8.
-export default async function Home() {
-  // Read env at request time, not at build time, so Docker's runtime env is what shows.
-  await connection();
-  const demoOn = process.env.HAWK_DEMO === "true";
-  const aiMode = process.env.HAWK_AI === "real" ? "real" : "mock";
+// The dashboard (spec §11, ADR 0035, 0036). Reading the cookie makes the page
+// render on every request, so it always shows the current state files and
+// clock. The page only renders `buildDashboard`'s view.
+
+export default async function Dashboard() {
+  const cookieStore = await cookies();
+  const { view, demo, viewers, slots } = loadDashboard(process.env, process.cwd(), cookieStore.get(VIEWER_COOKIE)?.value);
+  const { attention, watching, stopped, drafts } = view.lists;
+  const nextCheck = slots[0];
 
   return (
-    <main className="mx-auto flex w-full max-w-2xl flex-1 flex-col gap-6 px-6 py-16">
-      <header>
-        <h1 className="text-3xl font-semibold tracking-tight">Hawk</h1>
-        <p className="mt-2 text-ink-muted">
-          Foundations ready (Milestone 0). The dashboard arrives in Milestone 8.
-        </p>
+    <DevActionsProvider>
+      <header className="border-b border-line bg-card">
+        <div className="mx-auto flex w-full max-w-6xl flex-wrap items-center gap-x-6 gap-y-2 px-4 py-3 sm:px-6">
+          <h1 className="text-page-title text-ink">Hawk</h1>
+          <ViewerSwitcher viewers={viewers} currentId={view.viewer.id} />
+          <p className="flex items-center gap-1.5 text-body text-ink sm:ml-auto">
+            <ClockIcon />
+            <span className="text-ink-muted">Simulated time</span>
+            <time dateTime={view.now} className="font-medium tabular-nums">
+              {formatTime(view.now)}
+            </time>
+          </p>
+        </div>
+        {demo ? (
+          <div className="border-t border-line">
+            <div className="mx-auto w-full max-w-6xl px-4 py-2 sm:px-6">
+              <DevPanel slots={slots} />
+            </div>
+          </div>
+        ) : null}
       </header>
 
-      <dl className="grid grid-cols-[max-content_1fr] gap-x-6 gap-y-3 rounded-lg border border-line p-5">
-        <dt className="text-ink-muted">Demo mode</dt>
-        <dd>
-          <span
-            className={`rounded-full px-2.5 py-0.5 text-sm font-medium ${
-              demoOn ? "bg-state-confirmed-bg text-state-confirmed" : "bg-state-not-recorded-bg text-state-not-recorded"
-            }`}
+      <main className="mx-auto flex w-full max-w-6xl flex-col gap-6 px-4 py-6 sm:px-6">
+        <LatestAlerts alerts={view.alerts} />
+
+        <Section
+          kind="attention"
+          title="Needs attention"
+          count={attention.length}
+          empty={
+            nextCheck === undefined
+              ? "Nothing needs you right now."
+              : `Nothing needs you right now. Next check ${formatTime(nextCheck)}.`
+          }
+        >
+          {attention.map((card) => (
+            <BlockCard key={card.id} card={card} />
+          ))}
+        </Section>
+
+        <Section
+          kind="watching"
+          title="Watching"
+          count={watching.length}
+          empty="No block is running quietly. Live blocks with nothing to act on show here."
+        >
+          {watching.map((card) => (
+            <BlockCard key={card.id} card={card} />
+          ))}
+        </Section>
+
+        <Section
+          kind="stopped"
+          title="Stopped"
+          count={stopped.length}
+          empty="No block has stopped. Blocks move here when done, expired or replaced."
+        >
+          {stopped.map((card) => (
+            <BlockCard key={card.id} card={card} />
+          ))}
+        </Section>
+
+        {view.viewer.role === "coordinator" ? (
+          <Section
+            kind="drafts"
+            title="Drafts"
+            count={drafts.length}
+            empty="No drafts. A draft shows here with its lint problems."
           >
-            {demoOn ? "on" : "off"}
-          </span>
-        </dd>
-        <dt className="text-ink-muted">AI reader</dt>
-        <dd>
-          <span className="rounded-full bg-state-in-review-bg px-2.5 py-0.5 text-sm font-medium text-state-in-review">
-            {aiMode}
-          </span>
-        </dd>
-      </dl>
-    </main>
+            {drafts.map((draft) => (
+              <DraftCard key={`${draft.id}-v${draft.version}`} draft={draft} />
+            ))}
+          </Section>
+        ) : null}
+      </main>
+
+      <Toasts />
+    </DevActionsProvider>
   );
 }
