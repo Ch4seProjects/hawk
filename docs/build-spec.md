@@ -856,6 +856,8 @@ With `HAWK_AI=real` (M7, prompt v2) the replay gives 16/17. The one known real-A
 
 **Before the call:** `npm run reset`, dashboard + terminal side by side, `HAWK_AI=real` with mock ready, rehearsed once with a timer. Say upfront: "I'll hit all seven moments in timeline order."
 
+The click-by-click version, with what to say, target timings and the fallback, is [docs/demo-script.md](demo-script.md) (M9). A browser dry run with `HAWK_AI=real` on 2026-11-29 reached all seven moments; with the real AI, M07 gives no reading at all (the model ignores the instruction), where the stored readings show it rejected by R27 (M9, [plan](plans/milestone-9-readme-demo.md)).
+
 ### Part 0: Opening (about 1 min)
 One-sentence summary · architecture · what's real vs simulated.
 
@@ -937,8 +939,8 @@ docker compose run --rm app npm test
 
 ## 15. Deliverables
 
-- [ ] Repo with README that runs in one command (`docker compose up`) and explains the data, answer key, traps and "what's simulated"
-- [ ] Half-page write-up: what the AI does, what the code does, what I'd build next, one question for the manager
+- [x] Repo with README that runs in one command (`docker compose up`) and explains the data, answer key, traps and "what's simulated" ([README](../README.md), M9)
+- [x] Half-page write-up: what the AI does, what the code does, what I'd build next, one question for the manager ([write-up](write-up.md), M9)
 - [ ] Live demo Wed Dec 2, 2026: the seven moments, explained in English, then Q&A
 
 ---
