@@ -22,6 +22,7 @@ Milestone 5 builds the AI step against a mock, so the code checks are right befo
    ```
    No author, timestamp, people, other messages or keys.
 3. **Selector.** `selectReader(env)`: `HAWK_AI=real` throws "real reader arrives in M7" until M7; anything else returns `MockReader`.
+   - *Amended in Milestone 7 (2026-11-29): `HAWK_AI=real` now returns `LlmReader`, or throws if `ANTHROPIC_API_KEY` is missing or empty ([ADR 0039](0039-real-reader-settings.md)).*
 4. **Fixtures.** `fixtures/readings.json` maps a message ID to raw AI output, e.g. `"M02": { "readings": [{ "item": "iphone", "value": "in_review", "quote": "iOS build 1.4.0 submitted to App Store review." }] }`. A missing ID gives `{ "readings": [] }` (M01 has no status). `fixtures/adversarial.json` holds named cases, each with its expected verdict: bad quote, value not allowed, Kim's `confirmed`, `access_ready` without a login, invalid output, and a thrown error.
 5. **Invalid output (R20).** Output that fails `ReadingsSchema` gives **one** observation for that message: `verdict: "unclear"`, `reason: "invalid_ai_output"`, and `item`, `ai_value` and `quote` all `null`. A schema refine allows those nulls only with that reason.
 

@@ -7,7 +7,8 @@ import { MockReader, loadFixtures, selectReader, type AiInput } from "@/lib/ai";
 
 // Plan milestone 5 batch B (ADR 0031): the reader returns raw output and code
 // validates it with ReadingsSchema (R20). MockReader serves fixtures by
-// message ID; selectReader picks the mock unless HAWK_AI=real (real is M7).
+// message ID; selectReader picks the mock unless HAWK_AI=real, which needs
+// ANTHROPIC_API_KEY and selects the real reader (M7, tests/ai.real.test.ts).
 
 const ROOT = path.resolve(__dirname, "..");
 const READINGS_FILE = path.join(ROOT, "fixtures", "readings.json");
@@ -242,8 +243,8 @@ describe("selectReader (R20)", () => {
     await expect(reader.read(inputFor("M02"))).resolves.toEqual({ readings: [reading()] });
   });
 
-  it("R20: HAWK_AI=real throws, saying the real reader arrives in M7", () => {
-    expect(() => selectReader({ HAWK_AI: "real" }, fixtures())).toThrow(/M7/);
+  it("R20: HAWK_AI=real without ANTHROPIC_API_KEY throws, naming the missing key", () => {
+    expect(() => selectReader({ HAWK_AI: "real" }, fixtures())).toThrow(/ANTHROPIC_API_KEY/);
   });
 });
 

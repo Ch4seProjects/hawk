@@ -14,8 +14,9 @@ import { parseCheckArgs, runCheckCli } from "@/lib/check-cli";
 // without `--at` it uses the current clock. It prints one line per block.
 // `lib/check-cli.ts` holds the testable part; `scripts/check.ts` only wires
 // process.argv / process.env to it. The mock reader is used unless
-// HAWK_AI=real (which throws until M7). Every instant is an explicit +08:00
-// string (ADR 0009, 0010).
+// HAWK_AI=real (the real reader, M7; it needs ANTHROPIC_API_KEY, and only it
+// adds an "AI: ..." usage line). Every instant is an explicit +08:00 string
+// (ADR 0009, 0010).
 
 const ROOT = path.resolve(__dirname, "..");
 const SEED_DIR = path.join(ROOT, "data", "seed");
@@ -165,12 +166,25 @@ describe("runCheckCli", () => {
     expect(fs.existsSync(historyPath(stateDir, "H-001"))).toBe(false);
   });
 
-  it("check: HAWK_AI=real is rejected until the real reader arrives in M7", async () => {
+  it("check: HAWK_AI=real without ANTHROPIC_API_KEY is rejected before the clock is written", async () => {
+    const stateDir = setupState();
+    const before = clockText(stateDir);
+
+    await expect(cli(stateDir, ["--at", "2026-11-16T09:00:00+08:00"], { HAWK_AI: "real" })).rejects.toThrow(
+      /ANTHROPIC_API_KEY/,
+    );
+
+    expect(clockText(stateDir)).toBe(before);
+    expect(fs.existsSync(historyPath(stateDir, "H-001"))).toBe(false);
+  });
+
+  it("usage: with the mock reader no line is an AI usage line", async () => {
     const stateDir = setupState();
 
-    await expect(cli(stateDir, ["--at", "2026-11-16T09:00:00+08:00"], { HAWK_AI: "real" })).rejects.toThrow(/M7/);
+    const lines = await cli(stateDir, ["--at", "2026-11-16T13:00:00+08:00"]);
 
-    expect(fs.existsSync(historyPath(stateDir, "H-001"))).toBe(false);
+    expect(lines.length).toBeGreaterThan(0);
+    expect(lines.filter((l) => l.startsWith("AI:"))).toEqual([]);
   });
 
   it("check: an expiry run prints a line naming the block and the expired outcome", async () => {
